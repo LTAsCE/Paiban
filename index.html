@@ -1,0 +1,2479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>值班领导排班管理</title>
+<script>
+/* 云端同步 SDK 异步加载器：多 CDN 依次尝试，全部失败则保持本地模式 */
+(function(){
+  var urls = [
+    'https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js',
+    'https://fastly.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js',
+    'https://unpkg.com/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js'
+  ];
+  window.__loadCloudSdk = function(i){
+    if (window.WorkBuddyCloud) { if (window.__cloudRetry) window.__cloudRetry(); return; }
+    if (i == null) i = 0;
+    if (i >= urls.length){ if (window.__cloudFail) window.__cloudFail(); return; }
+    var s = document.createElement('script');
+    s.src = urls[i];
+    s.onload = function(){ if (window.__cloudRetry) window.__cloudRetry(); };
+    s.onerror = function(){ window.__loadCloudSdk(i + 1); };
+    document.head.appendChild(s);
+  };
+})();
+</script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:#f4f6f9;color:#1c2b3f;
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Hiragino Sans GB",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;font-size:14px;
+  }
+  button{font-family:inherit;cursor:pointer;outline:none}
+  input,select,textarea{font-family:inherit;font-size:13px;color:#1c2b3f}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:40;background:rgba(255,255,255,.94);
+    backdrop-filter:blur(10px);border-bottom:1px solid #e3e8ef;
+    display:flex;align-items:center;gap:18px;padding:12px 22px;flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+  .logo{
+    width:38px;height:38px;border-radius:11px;flex:none;
+    background:linear-gradient(140deg,#2f6fb0,#1e3a5f);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;
+    box-shadow:0 4px 12px rgba(30,58,95,.25);
+  }
+  .brand h1{margin:0;font-size:16px;letter-spacing:.5px;color:#1e3a5f;font-weight:700}
+  .brand p{margin:2px 0 0;font-size:11.5px;color:#8a99ad}
+
+  .nav{display:flex;align-items:center;gap:6px}
+  .nav .period{min-width:150px;text-align:center;font-size:14.5px;font-weight:700;color:#1e3a5f;letter-spacing:.3px}
+  .iconbtn{
+    width:30px;height:30px;border-radius:8px;border:1px solid #dbe2ea;background:#fff;
+    color:#4a5c74;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;
+  }
+  .iconbtn:hover{background:#f5f8fb;border-color:#b9c7d8}
+
+  .tools{display:flex;align-items:center;gap:8px}
+  .btn{height:31px;padding:0 12px;border-radius:8px;border:1px solid #dbe2ea;background:#fff;color:#33445c;font-size:13px}
+  .btn:hover{background:#f6f9fc;border-color:#b9c7d8}
+  .btn.primary{background:#1e3a5f;border-color:#1e3a5f;color:#fff}
+  .btn.primary:hover{background:#274d75}
+  .btn.danger{color:#b4443f;border-color:#eccfcd}
+  .btn.danger:hover{background:#fdf3f2}
+
+  .seg{display:inline-flex;background:#eef1f6;border-radius:9px;padding:3px}
+  .seg button{border:0;background:transparent;padding:5px 12px;border-radius:7px;font-size:13px;color:#5b6b80}
+  .seg button.on{background:#fff;color:#1e3a5f;box-shadow:0 1px 3px rgba(20,40,70,.14);font-weight:600}
+
+  /* ---------- 主体 ---------- */
+  main{padding:16px 22px 40px;display:flex;flex-direction:column;gap:14px;max-width:1560px;margin:0 auto}
+
+  .legend{display:flex;align-items:center;gap:16px;font-size:12px;color:#6b7c93;flex-wrap:wrap}
+  .lg{display:flex;align-items:center;gap:6px}
+  .sw{width:15px;height:15px;border-radius:5px;border:1px solid #e0e6ee}
+  .sw.wd{background:#fff}
+  .sw.we{background:#eaf2fd;border-color:#d2e2f8}
+  .sw.hd{background:#fdecea;border-color:#f5d0cd}
+  .legend .hint{margin-left:auto;color:#9aa9bb}
+  .legend .hint2{color:#4a86c9;font-size:11.5px;font-weight:600;white-space:nowrap}
+
+  /* ---------- 纠错 ---------- */
+  .checkbar{display:flex;align-items:flex-start;gap:8px;padding:9px 12px;border:1px solid #f0c9c4;
+    background:#fdf1ef;border-radius:9px;font-size:12.5px;color:#a93b34;line-height:1.7}
+  .checkbar[hidden]{display:none}
+  .checkbar .ico{flex:none;width:16px;height:16px;line-height:16px;margin-top:2px;text-align:center;
+    border-radius:50%;background:#d9534f;color:#fff;font-size:11px;font-weight:700}
+  .checkbar b{color:#8e2f28}
+  .cfitem{border:1px solid #eec3bd;background:#fff;color:#a93b34;border-radius:5px;padding:1px 7px;
+    margin:0 2px;font-size:12px;cursor:pointer;font-family:inherit}
+  .cfitem:hover{background:#fbe3e0;border-color:#d9534f}
+  .day.conflict,.wcard.conflict{outline:2px solid #d9534f;outline-offset:-2px}
+  .cflag{display:inline-block;margin-left:5px;width:14px;height:14px;line-height:14px;text-align:center;
+    border-radius:50%;background:#d9534f;color:#fff;font-size:10px;font-weight:700;vertical-align:1px}
+  .hintline.warn{color:#c0392b;font-weight:600}
+
+  /* ---------- 日历 ---------- */
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:9px}
+  .dow{font-size:12px;text-align:center;font-weight:700;color:#8a99ad;padding:2px 0 4px;letter-spacing:1px}
+  .dow.we{color:#2f6fb0}
+  .dow.hd{color:#c0504d}
+
+  .day{
+    position:relative;background:#fff;border:1px solid #e5eaf1;border-radius:12px;
+    padding:9px 10px 22px;min-height:114px;display:flex;flex-direction:column;gap:5px;
+    cursor:pointer;transition:box-shadow .15s,transform .15s,border-color .15s;
+  }
+  .day:hover{box-shadow:0 6px 18px rgba(23,45,75,.11);border-color:#cfdae8;transform:translateY(-1px)}
+  .day.weekend{background:#eaf2fd;border-color:#d2e2f8}
+  .day.holiday{background:#fdecea;border-color:#f5d0cd}
+  .day.today{box-shadow:inset 0 0 0 2px #2f6fb0}
+  .day.today:hover{box-shadow:inset 0 0 0 2px #2f6fb0,0 6px 18px rgba(23,45,75,.11)}
+  .day.dim{opacity:.38}
+  .day.dim:hover{opacity:.75}
+
+  .day .top{display:flex;align-items:center;gap:6px;min-height:20px;flex-wrap:wrap}
+  .dnum{font-size:15px;font-weight:700;color:#23364d;line-height:1}
+  .dnum.mute{color:#a8b4c4}
+  .hbadge{
+    font-size:10px;padding:1.5px 6px;border-radius:20px;background:#c0504d;color:#fff;
+    font-weight:600;letter-spacing:.3px;white-space:nowrap;
+  }
+  .wbadge{font-size:10px;padding:1.5px 6px;border-radius:20px;background:#2f6fb0;color:#fff;font-weight:600;white-space:nowrap}
+  .abadge{font-size:10px;padding:1.5px 6px;border-radius:20px;background:#fdf1dc;color:#9a6b12;font-weight:600;white-space:nowrap}
+
+  .slot{display:flex;gap:5px;align-items:center;min-width:0}
+  .k{
+    flex:none;font-size:10px;font-weight:700;width:16px;height:16px;border-radius:4px;
+    display:flex;align-items:center;justify-content:center;background:#e6effa;color:#2f6fb0;
+  }
+  .slot.bak .k{background:#eef0f3;color:#7d8b9c}
+  .v{font-size:13.5px;font-weight:600;color:#1e3a5f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .slot.bak .v{font-size:12.5px;font-weight:500;color:#51637b}
+  .v.blank{color:#bcc7d4;font-weight:400;font-size:12px}
+
+  .ndot{
+    position:absolute;right:9px;bottom:8px;width:17px;height:17px;border-radius:50%;
+    background:#f0b429;color:#fff;font-size:10px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(160,110,10,.35);
+  }
+  .ndot:hover{background:#e0a517}
+
+  /* ---------- 周视图 ---------- */
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:9px}
+  .wcard{
+    position:relative;background:#fff;border:1px solid #e5eaf1;border-radius:12px;padding:12px 11px 30px;
+    min-height:196px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:.15s;
+  }
+  .wcard:hover{box-shadow:0 6px 18px rgba(23,45,75,.11);border-color:#cfdae8;transform:translateY(-1px)}
+  .wcard.weekend{background:#eaf2fd;border-color:#d2e2f8}
+  .wcard.holiday{background:#fdecea;border-color:#f5d0cd}
+  .wcard.today{box-shadow:inset 0 0 0 2px #2f6fb0}
+  .whead{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .whead .wd{font-size:11px;color:#8a99ad;font-weight:700}
+  .whead .dd{font-size:17px;font-weight:700;color:#23364d}
+  .wrow{display:flex;flex-direction:column;gap:1px}
+  .wrow .lab{font-size:10.5px;color:#93a2b5;font-weight:600;letter-spacing:.5px}
+  .wrow .nm{font-size:14px;font-weight:700;color:#1e3a5f}
+  .wrow.bak .nm{font-size:13px;font-weight:600;color:#51637b}
+  .wrow .nm.blank{color:#c3cdd9;font-weight:400;font-size:12.5px}
+  .wcard .wnote{
+    margin-top:auto;font-size:11.5px;line-height:1.55;color:#8a6d3b;background:#fdf6ec;
+    border:1px solid #f3e2c4;border-radius:7px;padding:5px 7px;word-break:break-all;
+    display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;
+  }
+
+  /* ---------- 统计 ---------- */
+  .stats{display:grid;grid-template-columns:1.55fr 1fr;gap:14px}
+  .card{background:#fff;border:1px solid #e5eaf1;border-radius:14px;padding:14px 16px}
+  .card-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .card-h h3{margin:0;font-size:13.5px;color:#1e3a5f;letter-spacing:.4px}
+  .card-h .sp{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .meta{font-size:12px;color:#8a99ad}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:#8a99ad;font-weight:600;font-size:11.5px;padding:7px 4px;text-align:center;border-bottom:1px solid #eef2f7;white-space:nowrap}
+  td{padding:7px 4px;text-align:center;border-bottom:1px solid #f3f6fa;color:#31435a;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  td.nm{text-align:left;font-weight:700;color:#1e3a5f;padding-left:6px}
+  td.big{font-weight:700;color:#1e3a5f;font-size:13.5px}
+  td.zero{color:#c3cdd9}
+  tr.total td{border-top:1px solid #e5eaf1;font-weight:700;color:#1e3a5f;background:#fafbfd}
+  .pill{display:inline-block;min-width:22px;padding:1px 7px;border-radius:20px;background:#f1f5fa;font-weight:600;font-size:12px}
+  .pill.hi{background:#fdecea;color:#b4443f}
+  .pill.lo{background:#eef7f0;color:#3f7a52}
+
+  .barrow{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+  .barrow .bn{width:56px;font-size:12.5px;font-weight:600;color:#31435a;flex:none}
+  .bar{flex:1;height:8px;border-radius:4px;background:#eef2f7;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#4a86c9,#2f6fb0);transition:width .35s}
+  .barrow .bv{width:34px;text-align:right;font-size:12px;color:#7a8aa0;font-weight:600;flex:none}
+  .balance{margin-top:12px;padding:9px 11px;border-radius:9px;background:#f7f9fc;font-size:12px;color:#5b6b80;line-height:1.7}
+  .balance b{color:#1e3a5f}
+
+  /* ---------- 悬浮提示 ---------- */
+  .tip{
+    position:fixed;z-index:120;max-width:280px;background:#1b2634;color:#fff;
+    font-size:12.5px;line-height:1.65;padding:8px 11px;border-radius:9px;
+    pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .13s,transform .13s;
+    box-shadow:0 10px 28px rgba(10,20,35,.3);white-space:pre-wrap;word-break:break-word;
+  }
+  .tip.show{opacity:1;transform:none}
+
+  /* ---------- 弹层 ---------- */
+  .mask{
+    position:fixed;inset:0;background:rgba(17,28,45,.42);z-index:90;
+    display:none;align-items:center;justify-content:center;padding:20px;
+  }
+  .mask.show{display:flex}
+  .sheet{
+    background:#fff;border-radius:16px;width:100%;max-width:540px;max-height:88vh;overflow:auto;
+    box-shadow:0 24px 60px rgba(10,20,35,.3);
+  }
+  .sheet.wide{max-width:620px}
+  .sheet-h{padding:16px 20px 12px;border-bottom:1px solid #eef2f7;display:flex;align-items:center;gap:10px}
+  .sheet-h h3{margin:0;font-size:15.5px;color:#1e3a5f}
+  .sheet-h .sub{font-size:12px;color:#8a99ad}
+  .x{margin-left:auto;width:28px;height:28px;border-radius:8px;border:0;background:#f3f6fa;color:#6b7c93;font-size:15px}
+  .x:hover{background:#e8eef6}
+  .sheet-b{padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:12px;color:#7a8aa0;font-weight:600;letter-spacing:.3px}
+  .field input[type=text],.field input[type=date],.field textarea,.field select{
+    height:36px;border:1px solid #dbe2ea;border-radius:9px;padding:0 11px;background:#fff;width:100%;
+  }
+  .field textarea{height:auto;padding:9px 11px;resize:vertical;min-height:70px;line-height:1.6}
+  .field input:focus,.field textarea:focus{border-color:#2f6fb0;box-shadow:0 0 0 3px rgba(47,111,176,.12)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .checks{display:flex;gap:18px;flex-wrap:wrap}
+  .chk{display:flex;align-items:center;gap:7px;font-size:13px;color:#33445c;cursor:pointer}
+  .chk input{width:15px;height:15px;accent-color:#2f6fb0;cursor:pointer}
+  .sheet-f{padding:12px 20px 16px;display:flex;gap:9px;justify-content:flex-end;border-top:1px solid #eef2f7}
+  .sheet-f .left{margin-right:auto}
+  .hintline{font-size:11.5px;color:#9aa9bb;line-height:1.6}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 5px 4px 10px;border-radius:20px;background:#f1f5fa;font-size:12.5px;color:#33445c;font-weight:600}
+  .chip b{font-weight:700;color:#1e3a5f}
+  .chip button{border:0;background:transparent;color:#a8b4c4;font-size:14px;line-height:1;padding:0 2px}
+  .chip button:hover{color:#b4443f}
+  .addrow{display:flex;gap:8px}
+  .addrow input{flex:1;height:34px;border:1px solid #dbe2ea;border-radius:9px;padding:0 11px}
+  .hlist{display:flex;flex-direction:column;gap:7px;max-height:180px;overflow:auto}
+  .hitem{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:6px 10px;background:#fafbfd;border:1px solid #eef2f7;border-radius:8px}
+  .hitem .hn{font-weight:700;color:#b4443f;min-width:52px}
+  .hitem .hd{color:#5b6b80}
+  .hitem button{margin-left:auto;border:0;background:transparent;color:#a8b4c4;font-size:14px}
+  .hitem button:hover{color:#b4443f}
+
+  /* ---------- 在线同步 / 添加到桌面 ---------- */
+  .syncgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .syncgrid input{height:34px;border:1px solid #dbe2ea;border-radius:9px;padding:0 11px;font-size:12.5px}
+  .syncgrid input:first-child{grid-column:1 / -1}
+  .chkline{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#31435a;margin:9px 0 8px;cursor:pointer}
+  .chkline input{width:15px;height:15px;accent-color:#2f6fb0}
+  .pwa-icon-wrap{display:flex;align-items:center;gap:14px;padding:4px 0 12px}
+  .pwa-steps{display:flex;flex-direction:column;gap:8px}
+  .pwa-steps .step{display:flex;gap:9px;font-size:12.5px;color:#31435a;line-height:1.6}
+  .pwa-steps .step .n{flex:none;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;
+    background:#eaf2fd;color:#2f6fb0;font-weight:700;font-size:11.5px}
+  .pwa-steps .plat-h{font-size:12.5px;font-weight:700;color:#1e3a5f;margin-top:4px}
+  .pwa-steps .ios-only,.pwa-steps .and-only,.pwa-steps .pc-only{display:none}
+  .divider{height:1px;background:#eef2f7;margin:2px 0}
+
+  /* ---------- 数据菜单 ---------- */
+  .menu-wrap{position:relative}
+  .menu{
+    position:absolute;right:0;top:calc(100% + 7px);min-width:238px;background:#fff;
+    border:1px solid #e3e8ef;border-radius:11px;padding:6px;z-index:70;display:none;
+    box-shadow:0 14px 34px rgba(15,30,50,.16);
+  }
+  .menu.show{display:block}
+  .menu button{
+    display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;
+    text-align:left;padding:8px 10px;border-radius:8px;font-size:13px;color:#33445c;
+  }
+  .menu button:hover{background:#f5f8fb;color:#1e3a5f}
+  .menu .k2{margin-left:auto;font-size:11px;color:#a8b4c4;font-weight:400}
+  .mdiv{height:1px;background:#eef2f7;margin:5px 4px}
+  .caret{font-size:10px;color:#8a99ad;margin-left:2px}
+
+  /* ---------- 导入预览 ---------- */
+  .impstat{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:#5b6b80;line-height:1.5}
+  .impstat b{color:#1e3a5f}
+  .impwrap{max-height:268px;overflow:auto;border:1px solid #eef2f7;border-radius:10px}
+  .impwrap table{font-size:12px}
+  .impwrap th{position:sticky;top:0;background:#fafbfd;z-index:1;box-shadow:0 1px 0 #eef2f7}
+  .impwrap td{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .impwrap td.l{text-align:left;padding-left:8px}
+  .impwrap tr.dup td{background:#fffaf0}
+  .impmore{padding:7px 10px;font-size:11.5px;color:#9aa9bb;background:#fafbfd}
+
+  @media (max-width:1180px){
+    .stats{grid-template-columns:1fr}
+    .day{min-height:100px}
+  }
+  @media (max-width:860px){
+    .cal,.week{grid-template-columns:repeat(2,1fr)}
+    .dow{display:none}
+    main{padding:12px}
+  }
+  @media print{
+    .topbar,.legend .hint,.tools,.ndot{display:none}
+    body{background:#fff}
+    .day{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">值</div>
+    <div>
+      <h1>值班领导排班管理</h1>
+      <p>支队办公室（指挥中心）· 数据保存在本机浏览器</p>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="iconbtn" id="prevBtn" title="上一页">‹</button>
+    <div class="period" id="periodLabel">—</div>
+    <button class="iconbtn" id="nextBtn" title="下一页">›</button>
+    <button class="btn" id="todayBtn" style="margin-left:6px">今天</button>
+  </div>
+
+  <div class="tools">
+    <div class="seg" id="viewSeg">
+      <button data-view="month" class="on">月视图</button>
+      <button data-view="week">周视图</button>
+    </div>
+    <button class="btn" id="btnSettings">设置</button>
+    <div class="menu-wrap">
+      <button class="btn" id="btnData">数据<span class="caret">▾</span></button>
+      <div class="menu" id="dataMenu">
+        <button data-act="impXlsx">从 Excel 导入排班<span class="k2">.xlsx / .csv</span></button>
+        <button data-act="tpl">下载 Excel 模板<span class="k2">.xlsx</span></button>
+        <button data-act="expXlsx">导出为 Excel<span class="k2">排班表 + 统计</span></button>
+        <div class="mdiv"></div>
+        <button data-act="expJson">导出备份（JSON）</button>
+        <button data-act="impJson">导入备份（JSON）</button>
+        <div class="mdiv"></div>
+        <button data-act="pwa">手机查看 · 添加到桌面<span class="k2">生成快捷方式</span></button>
+        <button data-act="syncSet">在线同步（WebDAV）<span class="k2">坚果云等</span></button>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    <input type="file" id="fileXlsx" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+  </div>
+</header>
+
+<main>
+  <div class="legend">
+    <div class="lg"><span class="sw wd"></span>周中（周一至周四）</div>
+    <div class="lg"><span class="sw we"></span>周末（周五至周日）</div>
+    <div class="lg"><span class="sw hd"></span>法定节假日</div>
+    <div class="lg"><span class="ndot" style="position:static;width:15px;height:15px;font-size:9px">注</span>有备注，鼠标悬停查看</div>
+    <div class="hint" id="savedHint"></div>
+    <div class="hint2" id="cloudHint"></div>
+  </div>
+
+  <div class="checkbar" id="checkBar" hidden>
+    <span class="ico">!</span>
+    <span id="checkText"></span>
+  </div>
+
+  <section id="board"></section>
+
+  <section class="stats">
+    <div class="card">
+      <div class="card-h">
+        <h3>值班情况统计</h3>
+        <div class="sp">
+          <span class="meta" id="statMeta"></span>
+          <div class="seg" id="scopeSeg">
+            <button data-scope="period" class="on">本期</button>
+            <button data-scope="year">本年</button>
+          </div>
+        </div>
+      </div>
+      <table id="statTable"></table>
+      <div class="hintline" id="statNote" style="margin-top:9px"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>值班天数对比</h3></div>
+      <div id="bars"></div>
+      <div class="balance" id="balanceBox"></div>
+      <div class="hintline" id="cmpNote" style="margin-top:8px"></div>
+    </div>
+  </section>
+</main>
+
+<div class="tip" id="tip"></div>
+
+<!-- 编辑弹层 -->
+<div class="mask" id="editMask">
+  <div class="sheet">
+    <div class="sheet-h">
+      <div>
+        <h3 id="edTitle">编辑排班</h3>
+        <div class="sub" id="edSub"></div>
+      </div>
+      <button class="x" data-close="editMask">✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="grid2">
+        <div class="field">
+          <label>值班领导</label>
+          <input type="text" id="edDuty" list="peopleList" placeholder="输入或选择" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>备勤领导</label>
+          <input type="text" id="edBackup" list="peopleList" placeholder="输入或选择" autocomplete="off">
+        </div>
+      </div>
+      <div class="field">
+        <label>备注（仅鼠标悬停时显示）</label>
+        <textarea id="edNote" placeholder="例：原值班 李振（公差），由本人接替；10.18 起值班改为……"></textarea>
+      </div>
+      <div class="checks">
+        <label class="chk"><input type="checkbox" id="edHoliday"> 法定节假日</label>
+        <label class="chk"><input type="checkbox" id="edWorkday"> 调休上班（周末按工作日排）</label>
+      </div>
+      <div class="hintline" id="edHint"></div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn danger left" id="edClear">清除本日</button>
+      <button class="btn" data-close="editMask">取消</button>
+      <button class="btn primary" id="edSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹层 -->
+<div class="mask" id="setMask">
+  <div class="sheet wide">
+    <div class="sheet-h">
+      <div>
+        <h3>设置</h3>
+        <div class="sub">人员名单、法定节假日、数据管理</div>
+      </div>
+      <button class="x" data-close="setMask">✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="field">
+        <label>值班领导名单（顺序即默认排列顺序）</label>
+        <div class="chips" id="peopleChips"></div>
+      </div>
+      <div class="addrow">
+        <input type="text" id="newPerson" placeholder="新增人员姓名">
+        <button class="btn" id="addPerson">添加</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <label>法定节假日（按区间设置，含首尾）</label>
+        <div class="hlist" id="holidayList"></div>
+      </div>
+      <div class="addrow">
+        <input type="date" id="holStart" style="flex:1;height:34px;border:1px solid #dbe2ea;border-radius:9px;padding:0 10px">
+        <span style="align-self:center;color:#9aa9bb">至</span>
+        <input type="date" id="holEnd" style="flex:1;height:34px;border:1px solid #dbe2ea;border-radius:9px;padding:0 10px">
+        <input type="text" id="holName" placeholder="名称" style="width:88px;height:34px;border:1px solid #dbe2ea;border-radius:9px;padding:0 10px">
+        <button class="btn" id="addHoliday">添加</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field" id="syncField">
+        <label>在线同步（WebDAV：坚果云、群晖、Nextcloud 等）</label>
+        <div class="syncgrid">
+          <input type="text" id="syncUrl" placeholder="服务器目录地址，如 https://dav.jianguoyun.com/dav/排班/">
+          <input type="text" id="syncUser" placeholder="账号">
+          <input type="password" id="syncPass" placeholder="密码 / 应用密码" autocomplete="new-password">
+          <input type="text" id="syncFile" placeholder="远程文件名，默认 duty-roster.json">
+        </div>
+        <label class="chkline"><input type="checkbox" id="syncAuto"> 自动同步：打开页面时拉取合并，修改后约 8 秒自动上传</label>
+        <div class="addrow">
+          <button class="btn" id="btnSyncSave">保存配置</button>
+          <button class="btn" id="btnSyncTest">测试连接</button>
+          <button class="btn" id="btnSyncPull">从云端下载合并</button>
+          <button class="btn" id="btnSyncPush">上传到云端（覆盖）</button>
+        </div>
+        <div class="hintline" id="syncStatus">未配置。</div>
+        <div class="hintline">坚果云：地址填 <b>https://dav.jianguoyun.com/dav/你的文件夹/</b>，账号填注册邮箱，
+          密码用「账户信息 → 安全选项 → 添加应用密码」生成的密码（不是登录密码）。目录不存在时会自动创建。<br>
+          注意：浏览器直连 WebDAV 要求服务端允许跨域（CORS）。若"测试连接"提示跨域失败，说明该服务商未放开，
+          可改用自建 / NAS 的 WebDAV（如群晖、Nextcloud，服务端配置 CORS 即可）。同步密码保存在本机浏览器中。</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <label>数据管理</label>
+        <div class="hintline">数据仅保存在本机浏览器（localStorage），清理浏览器数据或更换电脑前请先"导出备份（JSON）"。<br>
+        批量录入可用顶部"数据 → 下载 Excel 模板"，填好后"数据 → 从 Excel 导入排班"。</div>
+      </div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn danger left" id="btnReset">清空全部排班</button>
+      <button class="btn" id="btnSeed">恢复示例数据</button>
+      <button class="btn primary" data-close="setMask">完成</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="pwaMask">
+  <div class="sheet">
+    <div class="sheet-h">
+      <div>
+        <h3>手机查看 · 添加到桌面</h3>
+        <div class="sub" id="pwaPlat"></div>
+      </div>
+      <button class="x" data-close="pwaMask">✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="pwa-icon-wrap">
+        <img id="pwaIcon" alt="图标" style="width:72px;height:72px;border-radius:16px;box-shadow:0 3px 10px rgba(23,45,75,.2)">
+        <div>
+          <div style="font-weight:700;color:#1e3a5f;font-size:14px">值班排班管理</div>
+          <div class="hintline">添加到手机桌面后，点图标即打开本页面，随时查看排班与统计。</div>
+        </div>
+      </div>
+      <div class="pwa-steps" id="pwaSteps"></div>
+      <div class="hintline" style="margin-top:10px">
+        手机上打开本页面的办法：把这份 HTML 文件发到手机（微信文件传输助手即可），
+        用<b>系统浏览器</b>（iPhone 用 Safari，安卓用 Chrome）打开后按上面步骤添加；
+        或者在电脑上配好"在线同步"，手机打开同一页面时会自动从云端拉取最新排班。<br>
+        注意：微信、钉钉内置浏览器无法添加到桌面，请点右上角菜单选择"在浏览器打开"。
+      </div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn primary" data-close="pwaMask">知道了</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="peopleList"></datalist>
+
+<!-- Excel 导入预览 -->
+<div class="mask" id="impMask">
+  <div class="sheet wide">
+    <div class="sheet-h">
+      <div>
+        <h3>从 Excel 导入排班</h3>
+        <div class="sub" id="impFile">—</div>
+      </div>
+      <button class="x" data-close="impMask">✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="impstat" id="impStat"></div>
+      <div class="impwrap"><table id="impTable"></table></div>
+      <div id="impErrWrap" style="display:none">
+        <div class="hintline" id="impErr"></div>
+      </div>
+      <div class="field">
+        <label>表格中的日期若已有记录，如何处理</label>
+        <div class="checks">
+          <label class="chk"><input type="radio" name="impMode" value="overwrite" checked> 覆盖（以表格内容为准）</label>
+          <label class="chk"><input type="radio" name="impMode" value="fill"> 只补充空白日期</label>
+        </div>
+      </div>
+      <div class="hintline">导入只影响表格中出现的日期；人员名单会自动补入表格中的新姓名。</div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn" data-close="impMask">取消</button>
+      <button class="btn primary" id="impOk">确认导入</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===================== 基础数据 ===================== */
+const KEY = 'duty_roster_v1';
+const DEF_PEOPLE = ['朱永超','徐海斌','杨鑫','李振','彭虎军'];
+/* "值班天数对比"只统计以下人员，其余人员不参与对比（左侧统计表仍照常统计） */
+const STAT_INCLUDE = ['李振','朱永超','徐海斌','杨鑫','彭虎军'];
+const DEF_HOLIDAYS = [
+  {start:'2026-01-01', end:'2026-01-03', name:'元旦'},
+  {start:'2026-02-16', end:'2026-02-22', name:'春节'},
+  {start:'2026-04-04', end:'2026-04-06', name:'清明'},
+  {start:'2026-05-01', end:'2026-05-05', name:'劳动节'},
+  {start:'2026-06-19', end:'2026-06-21', name:'端午'},
+  {start:'2026-09-25', end:'2026-09-27', name:'中秋'},
+  {start:'2026-10-01', end:'2026-10-07', name:'国庆'}
+];
+/* 示例数据取自《近三轮值班领导周末值班情况》表，每个周五至周日为一个班次 */
+const SEED_ROWS = [
+  ['2026-07-24','杨鑫','徐海斌',''],
+  ['2026-07-31','彭虎军','李振','原值班：徐海斌（休假）'],
+  ['2026-08-07','徐海斌','彭虎军',''],
+  ['2026-08-14','李振','徐海斌','原备勤：朱永超（休假）'],
+  ['2026-08-21','朱永超','杨鑫',''],
+  ['2026-08-28','杨鑫','朱永超','原备勤：徐海斌'],
+  ['2026-09-04','徐海斌','李振','9.4、9.5 朱永超备勤'],
+  ['2026-09-11','李振','朱永超','原备勤：彭虎军（病假）；9.12 杨鑫备勤'],
+  ['2026-09-18','杨鑫','徐海斌','原值班：朱永超（公差）'],
+  ['2026-09-25','','','中秋节'],
+  ['2026-10-02','','','国庆节'],
+  ['2026-10-09','徐海斌','杨鑫','10.11 朱永超备勤'],
+  ['2026-10-16','彭虎军','朱永超','10.18 值班改为李振、备勤改为杨鑫；原值班：朱永超（补）；原备勤：李振'],
+  ['2026-10-23','李振','彭虎军','10.25 值班改为彭虎军、备勤改为李振'],
+  ['2026-10-30','朱永超','李振','补班；原值班：彭虎军；原备勤：朱永超'],
+  ['2026-11-06','朱永超','杨鑫','']
+];
+/* 表内备注中另行说明的单日调整，覆盖对应日期的值班/备勤 */
+const SEED_OVERRIDE = [
+  ['2026-09-04','', '朱永超', '9.4 朱永超备勤'],
+  ['2026-09-05','', '朱永超', '9.5 朱永超备勤'],
+  ['2026-09-12','', '杨鑫',   '9.12 杨鑫备勤'],
+  ['2026-10-11','', '朱永超', '10.11 朱永超备勤'],
+  ['2026-10-18','李振','杨鑫','10.18 值班由朱永超（补）改为李振，备勤由李振改为杨鑫'],
+  ['2026-10-25','彭虎军','李振','10.25 值班改为彭虎军、备勤改为李振']
+];
+
+/* ===================== 工具函数 ===================== */
+const pad = n => String(n).padStart(2,'0');
+const fmt = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+const parse = s => new Date(s + 'T00:00:00');
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const WEEK_CN = ['周日','周一','周二','周三','周四','周五','周六'];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function emptyState(){
+  return { people: DEF_PEOPLE.slice(), holidays: JSON.parse(JSON.stringify(DEF_HOLIDAYS)), workdays: [], entries: {}, tomb: {}, settingsT: 0, sync: DEF_SYNC() };
+}
+
+function seedEntries(){
+  const e = {};
+  SEED_ROWS.forEach(([fri,duty,backup,note]) => {
+    const d0 = parse(fri);
+    for (let i=0;i<3;i++){
+      const ds = fmt(addDays(d0,i));
+      if (duty || backup || note) e[ds] = { duty, backup, note };
+    }
+  });
+  SEED_OVERRIDE.forEach(([ds,duty,backup,note]) => {
+    const base = e[ds] || {duty:'', backup:'', note:''};
+    e[ds] = { duty: duty || base.duty, backup: backup || base.backup, note };
+  });
+  return e;
+}
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) { const s = emptyState(); s.entries = seedEntries(); return s; }
+    const s = JSON.parse(raw);
+    s.people = s.people || DEF_PEOPLE.slice();
+    s.holidays = s.holidays || [];
+    s.workdays = s.workdays || [];
+    s.entries = s.entries || {};
+    s.tomb = s.tomb || {};
+    s.settingsT = s.settingsT || 0;
+    s.sync = Object.assign(DEF_SYNC(), s.sync || {});
+    return s;
+  }catch(err){
+    const s = emptyState(); s.entries = seedEntries(); return s;
+  }
+}
+
+function DEF_SYNC(){ return {url:'', user:'', pass:'', file:'', auto:false}; }
+
+let state = load();
+let view = 'month';
+let cursor = new Date();
+let scope = 'period';
+let holidayMap = new Map();
+if (!state.tomb) state.tomb = {};            /* 删除墓碑：date -> 删除时间(ms)，用于多端删除同步 */
+if (!state.settingsT) state.settingsT = 0;   /* 名单/节假日/调休 最后修改时间(ms) */
+
+/* 变化检测快照：save() 时据此给改动的日期打时间戳，供云端按“新的赢”合并 */
+let _lastSnap = null;
+let _lastSettings = null;
+
+function rebuildHolidayMap(){
+  holidayMap = new Map();
+  (state.holidays || []).forEach(h => {
+    let d = parse(h.start), end = parse(h.end || h.start);
+    let guard = 0;
+    while (d <= end && guard++ < 400){
+      holidayMap.set(fmt(d), h.name || '节假日');
+      d = addDays(d,1);
+    }
+  });
+}
+
+function save(){
+  const now = Date.now();
+  /* 找出本次保存相对上次变化的日期，打上时间戳（云端按时间戳“新的赢”合并） */
+  const cur = {};
+  Object.keys(state.entries).forEach(k => { cur[k] = JSON.stringify(state.entries[k]); });
+  if (_lastSnap){
+    Object.keys(cur).forEach(k => { if (_lastSnap[k] !== cur[k]) state.entries[k].t = now; });
+    Object.keys(_lastSnap).forEach(k => {
+      if (!(k in cur)) state.tomb[k] = now;   /* 本机删除 → 记墓碑 */
+    });
+    const curSet = JSON.stringify([state.people, state.holidays, state.workdays]);
+    if (_lastSettings !== null && _lastSettings !== curSet) state.settingsT = now;
+    _lastSettings = curSet;
+  }
+  _lastSnap = cur;
+
+  let ok = true;
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(err){ ok = false; }
+  const t = new Date();
+  const stamp = pad(t.getHours()) + ':' + pad(t.getMinutes()) + ':' + pad(t.getSeconds());
+  document.getElementById('savedHint').textContent = ok
+    ? '已保存到本机 · ' + stamp
+    : '本机存储不可用，请点击"导出备份"保存数据 · ' + stamp;
+  scheduleAutoSync();
+}
+
+/* ===================== 日期判定 ===================== */
+function dayType(ds){
+  if (holidayMap.has(ds)) return 'holiday';
+  if (state.workdays.indexOf(ds) >= 0) return 'weekday';
+  const wd = parse(ds).getDay();
+  return (wd === 5 || wd === 6 || wd === 0) ? 'weekend' : 'weekday';
+}
+function entryOf(ds){ return state.entries[ds] || null; }
+
+/* 从节假日区间中剔除单日：命中区间中间时拆成前后两段，不整段删除 */
+function removeHolidayDate(ds){
+  const out = [];
+  (state.holidays || []).forEach(h => {
+    const s = h.start, e = h.end || h.start;
+    if (ds < s || ds > e){ out.push(h); return; }
+    if (s < ds) out.push({start:s, end:fmt(addDays(parse(ds),-1)), name:h.name || '节假日'});
+    if (ds < e) out.push({start:fmt(addDays(parse(ds),1)), end:e, name:h.name || '节假日'});
+  });
+  state.holidays = out;
+}
+
+/* ===================== 渲染 ===================== */
+const board = document.getElementById('board');
+
+function monthDates(){
+  const y = cursor.getFullYear(), m = cursor.getMonth();
+  const first = new Date(y,m,1);
+  const offset = (first.getDay() + 6) % 7;   /* 周一为一周开始 */
+  const start = addDays(first, -offset);
+  const daysInMonth = new Date(y,m+1,0).getDate();
+  const total = Math.ceil((offset + daysInMonth)/7)*7;
+  return { start, total, month: m, year: y };
+}
+function weekStart(d){
+  const wd = d.getDay();
+  return addDays(d, -((wd + 6) % 7));
+}
+
+/* ===================== 纠错：同一天值班与备勤为同一人 ===================== */
+function isConflictDate(ds){
+  const e = state.entries[ds];
+  if (!e) return false;
+  const d = String(e.duty || '').trim(), b = String(e.backup || '').trim();
+  return !!(d && b && d === b);
+}
+function findConflicts(dates){
+  const out = [];
+  (dates || Object.keys(state.entries)).forEach(ds=>{
+    if (isConflictDate(ds)) out.push({date: ds, name: String(state.entries[ds].duty||'').trim()});
+  });
+  return out.sort((a,b) => a.date < b.date ? -1 : (a.date > b.date ? 1 : 0));
+}
+function renderCheck(){
+  const bar = document.getElementById('checkBar');
+  if (!bar) return;
+  const list = findConflicts(periodDates());
+  if (!list.length){
+    bar.hidden = true;
+    document.getElementById('checkText').innerHTML = '';
+    return;
+  }
+  const items = list.slice(0, 8).map(c=>{
+    const d = parse(c.date);
+    return '<button class="cfitem" data-date="' + c.date + '" title="点击修改这一天">'
+         + (d.getMonth()+1) + '月' + d.getDate() + '日 ' + esc(c.name) + '</button>';
+  }).join('');
+  document.getElementById('checkText').innerHTML =
+    '发现 <b>' + list.length + '</b> 天值班与备勤为同一人，请核对修改：' + items
+    + (list.length > 8 ? ' 等共 ' + list.length + ' 天' : '');
+  bar.hidden = false;
+}
+document.getElementById('checkBar').addEventListener('click', e=>{
+  const b = e.target.closest ? e.target.closest('.cfitem') : null;
+  if (b && b.dataset.date) openEditor(b.dataset.date);
+});
+
+function slotHTML(label, name, isBak){
+  const v = name ? '<span class="v">' + esc(name) + '</span>'
+                 : '<span class="v blank">未安排</span>';
+  return '<div class="slot' + (isBak ? ' bak' : '') + '"><span class="k">' + label + '</span>' + v + '</div>';
+}
+
+function badges(ds){
+  let h = '';
+  if (holidayMap.has(ds)) h += '<span class="hbadge">' + esc(holidayMap.get(ds)) + '</span>';
+  else if (state.workdays.indexOf(ds) >= 0) h += '<span class="abadge">调休上班</span>';
+  else {
+    const wd = parse(ds).getDay();
+    if (wd === 5 || wd === 6 || wd === 0) h += '<span class="wbadge">周末</span>';
+  }
+  return h;
+}
+
+function renderMonth(){
+  const {start, total, month} = monthDates();
+  const todayStr = fmt(new Date());
+  let html = '';
+  ['周一','周二','周三','周四','周五','周六','周日'].forEach((w,i)=>{
+    const cls = i >= 4 ? ' we' : '';
+    html += '<div class="dow' + cls + '">' + w + '</div>';
+  });
+  for (let i=0;i<total;i++){
+    const d = addDays(start,i);
+    const ds = fmt(d);
+    const t = dayType(ds);
+    const e = entryOf(ds) || {};
+    const dim = d.getMonth() !== month ? ' dim' : '';
+    const isToday = ds === todayStr ? ' today' : '';
+    const noteAttr = e.note ? ' data-note="' + esc(e.note) + '"' : '';
+    const cf = isConflictDate(ds);
+    html += '<div class="day ' + t + dim + isToday + (cf ? ' conflict' : '') + '" data-date="' + ds + '"' + noteAttr + '>'
+          +   '<div class="top"><span class="dnum">' + d.getDate() + '</span>'
+          +   (cf ? '<span class="cflag">!</span>' : '') + badges(ds) + '</div>'
+          +   slotHTML('值', e.duty, false)
+          +   slotHTML('备', e.backup, true)
+          +   (e.note ? '<span class="ndot" data-note="' + esc(e.note) + '">注</span>' : '')
+          + '</div>';
+  }
+  board.className = 'cal';
+  board.innerHTML = html;
+}
+
+function renderWeek(){
+  const ws = weekStart(cursor);
+  const todayStr = fmt(new Date());
+  let html = '';
+  for (let i=0;i<7;i++){
+    const d = addDays(ws,i);
+    const ds = fmt(d);
+    const t = dayType(ds);
+    const e = entryOf(ds) || {};
+    const isToday = ds === todayStr ? ' today' : '';
+    const noteAttr = e.note ? ' data-note="' + esc(e.note) + '"' : '';
+    const cf = isConflictDate(ds);
+    html += '<div class="wcard ' + t + isToday + (cf ? ' conflict' : '') + '" data-date="' + ds + '"' + noteAttr + '>'
+      + '<div class="whead"><span class="wd">' + WEEK_CN[d.getDay()] + '</span>'
+      + '<span class="dd">' + (d.getMonth()+1) + '/' + d.getDate() + '</span>'
+      + (cf ? '<span class="cflag">!</span>' : '') + badges(ds) + '</div>'
+      + '<div class="wrow"><span class="lab">值 班</span><span class="nm' + (e.duty ? '' : ' blank') + '">' + (e.duty ? esc(e.duty) : '未安排') + '</span></div>'
+      + '<div class="wrow bak"><span class="lab">备 勤</span><span class="nm' + (e.backup ? '' : ' blank') + '">' + (e.backup ? esc(e.backup) : '未安排') + '</span></div>'
+      + (e.note ? '<div class="wnote" data-note="' + esc(e.note) + '">' + esc(e.note) + '</div>' : '')
+      + '</div>';
+  }
+  board.className = 'week';
+  board.innerHTML = html;
+}
+
+function render(){
+  rebuildHolidayMap();
+  if (view === 'month') renderMonth(); else renderWeek();
+  renderPeriodLabel();
+  renderStats();
+  renderPeopleDatalist();
+  renderCheck();
+}
+
+function renderPeriodLabel(){
+  const el = document.getElementById('periodLabel');
+  if (view === 'month'){
+    el.textContent = cursor.getFullYear() + '年' + (cursor.getMonth()+1) + '月';
+  }else{
+    const ws = weekStart(cursor), we = addDays(ws,6);
+    el.textContent = (ws.getMonth()+1) + '月' + ws.getDate() + '日 — ' + (we.getMonth()+1) + '月' + we.getDate() + '日';
+  }
+}
+
+/* ===================== 统计 ===================== */
+function periodDates(){
+  if (view === 'month'){
+    const {start,total,month} = monthDates();
+    const out = [];
+    for (let i=0;i<total;i++){
+      const d = addDays(start,i);
+      if (d.getMonth() === month) out.push(fmt(d));
+    }
+    return out;
+  }
+  const ws = weekStart(cursor);
+  const out = [];
+  for (let i=0;i<7;i++) out.push(fmt(addDays(ws,i)));
+  return out;
+}
+function yearDates(){
+  const y = cursor.getFullYear();
+  const out = [];
+  let d = new Date(y,0,1);
+  while (d.getFullYear() === y){ out.push(fmt(d)); d = addDays(d,1); }
+  return out;
+}
+
+function computeStats(dates){
+  const map = new Map();
+  const ensure = n => {
+    if (!map.has(n)) map.set(n, {name:n, dD:0, bD:0, wD:0, hD:0, wbD:0, hbD:0});
+    return map.get(n);
+  };
+  (state.people||[]).forEach(ensure);
+  dates.forEach(ds => {
+    const e = state.entries[ds];
+    if (!e) return;
+    const t = dayType(ds);
+    if (e.duty){
+      const r = ensure(e.duty);
+      r.dD++;
+      if (t === 'weekend') r.wD++;
+      if (t === 'holiday') r.hD++;
+    }
+    if (e.backup){
+      const r = ensure(e.backup);
+      r.bD++;
+      if (t === 'weekend') r.wbD++;
+      if (t === 'holiday') r.hbD++;
+    }
+  });
+  return [...map.values()].map(r => ({
+    name:r.name, dutyDays:r.dD, backupDays:r.bD,
+    weekend:r.wD, holiday:r.hD, weekendBak:r.wbD, holidayBak:r.hbD
+  })).sort((a,b) => b.dutyDays - a.dutyDays || b.backupDays - a.backupDays || a.name.localeCompare(b.name,'zh'));
+}
+
+function renderStats(){
+  const pDates = periodDates();
+  const dates = scope === 'year' ? yearDates() : pDates;
+  const rows = computeStats(dates);
+
+  /* 合计仍含全部人员 */
+  const totalDuty = rows.reduce((s,r)=>s+r.dutyDays,0);
+  const totalBak = rows.reduce((s,r)=>s+r.backupDays,0);
+
+  /* "值班天数对比"只看白名单内的人员（统计表照常统计）；缺记录的补 0，保证 5 人齐全 */
+  const blankRow = n => ({name:n, dutyDays:0, backupDays:0, weekend:0, holiday:0, weekendBak:0, holidayBak:0});
+  const srows = STAT_INCLUDE
+    .map(n => rows.find(r => r.name === n) || blankRow(n))
+    .sort((a,b) => b.dutyDays - a.dutyDays || a.name.localeCompare(b.name,'zh'));
+
+  /* 覆盖情况 */
+  const assigned = dates.filter(ds => (state.entries[ds]||{}).duty).length;
+  document.getElementById('statMeta').textContent =
+    (scope === 'year' ? '本年度' : (view === 'month' ? '本月' : '本周')) +
+    '：已排 ' + assigned + ' 天 / 共 ' + dates.length + ' 天';
+
+  /* 统计表高亮：按全部人员计算（与原口径一致） */
+  const maxAll = rows.length ? Math.max(...rows.map(r=>r.dutyDays)) : 0;
+  const minAll = rows.length ? Math.min(...rows.map(r=>r.dutyDays)) : 0;
+
+  /* "值班天数对比"口径：不纳入指定人员 */
+  const maxDuty = srows.length ? Math.max(...srows.map(r=>r.dutyDays)) : 0;
+  const minDuty = srows.length ? Math.min(...srows.map(r=>r.dutyDays)) : 0;
+
+  let th = '<tr><th style="text-align:left;padding-left:6px">姓名</th>'
+         + '<th>值班天数</th><th>备勤天数</th>'
+         + '<th>周末值班天数</th><th>节假日值班天数</th>'
+         + '<th>周末备勤天数</th><th>节假日备勤天数</th></tr>';
+  let tb = '';
+  rows.forEach(r=>{
+    const hi = r.dutyDays === maxAll && maxAll > 0 && minAll !== maxAll ? ' hi' : '';
+    const lo = r.dutyDays === minAll && maxAll > 0 && minAll !== maxAll ? ' lo' : '';
+    tb += '<tr>'
+        + '<td class="nm">' + esc(r.name) + '</td>'
+        + '<td class="big"><span class="pill' + (hi || lo) + '">' + r.dutyDays + '</span></td>'
+        + '<td class="' + (r.backupDays ? '' : 'zero') + '">' + r.backupDays + '</td>'
+        + '<td class="' + (r.weekend ? '' : 'zero') + '">' + r.weekend + '</td>'
+        + '<td class="' + (r.holiday ? '' : 'zero') + '">' + r.holiday + '</td>'
+        + '<td class="' + (r.weekendBak ? '' : 'zero') + '">' + r.weekendBak + '</td>'
+        + '<td class="' + (r.holidayBak ? '' : 'zero') + '">' + r.holidayBak + '</td>'
+        + '</tr>';
+  });
+  tb += '<tr class="total"><td class="nm">合计</td><td>' + totalDuty + '</td><td>' + totalBak + '</td>'
+      + '<td>' + rows.reduce((s,r)=>s+r.weekend,0) + '</td>'
+      + '<td>' + rows.reduce((s,r)=>s+r.holiday,0) + '</td>'
+      + '<td>' + rows.reduce((s,r)=>s+r.weekendBak,0) + '</td>'
+      + '<td>' + rows.reduce((s,r)=>s+r.holidayBak,0) + '</td></tr>';
+  document.getElementById('statTable').innerHTML = th + tb;
+
+  /* 条形图（"值班天数对比"：只列白名单内的人员） */
+  const maxBar = Math.max(1, ...srows.map(r=>r.dutyDays));
+  document.getElementById('bars').innerHTML = srows.map(r =>
+    '<div class="barrow"><span class="bn">' + esc(r.name) + '</span>'
+    + '<span class="bar"><i style="width:' + (r.dutyDays / maxBar * 100) + '%"></i></span>'
+    + '<span class="bv">' + r.dutyDays + '</span></div>'
+  ).join('');
+  const cmpNote = document.getElementById('cmpNote');
+  if (cmpNote){
+    cmpNote.textContent = STAT_INCLUDE.length
+      ? '说明：以上只对比 ' + STAT_INCLUDE.join('、') + ' 共 ' + STAT_INCLUDE.length
+        + ' 人，其他人员的值班天数仍在左侧统计表中照常统计。'
+      : '';
+    cmpNote.style.display = STAT_INCLUDE.length ? '' : 'none';
+  }
+
+  /* 均衡提示 */
+  const gap = maxDuty - minDuty;
+  let txt;
+  if (totalDuty === 0){
+    txt = '本期尚无值班记录，点击日期即可录入值班、备勤人员。';
+  }else if (gap <= 1){
+    txt = '值班天数最多 <b>' + maxDuty + '</b> 天、最少 <b>' + minDuty + '</b> 天，相差不超过 1 天，<b>基本均衡</b>。';
+  }else{
+    const hiNames = srows.filter(r=>r.dutyDays===maxDuty).map(r=>r.name).join('、');
+    const loNames = srows.filter(r=>r.dutyDays===minDuty).map(r=>r.name).join('、');
+    txt = '值班天数最多 <b>' + maxDuty + '</b> 天（' + esc(hiNames) + '），最少 <b>' + minDuty + '</b> 天（' + esc(loNames) + '），相差 <b>' + gap + '</b> 天。';
+  }
+  document.getElementById('balanceBox').innerHTML = txt;
+
+  document.getElementById('statNote').innerHTML =
+    '<b>统计口径</b>：全部按自然日累加，1 天计 1 天，不按班次折算。'
+    + '周五、周六、周日以及法定节假日均逐日计数；某个休息日如被标记为“调休上班”，则该日计入周中，不计入周末。'
+    + '同一天既值又备的，分别各计 1 天。';
+}
+
+function renderPeopleDatalist(){
+  document.getElementById('peopleList').innerHTML =
+    (state.people||[]).map(p => '<option value="' + esc(p) + '">').join('');
+}
+
+/* ===================== 悬浮提示 ===================== */
+const tip = document.getElementById('tip');
+function placeTip(e){
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 16;
+  if (x + r.width > window.innerWidth - 10) x = e.clientX - r.width - 14;
+  if (y + r.height > window.innerHeight - 10) y = e.clientY - r.height - 14;
+  if (x < 8) x = 8;
+  if (y < 8) y = 8;
+  tip.style.left = x + 'px';
+  tip.style.top = y + 'px';
+}
+function showTip(text, e){
+  if (!text) return;
+  tip.textContent = text;
+  tip.classList.add('show');
+  placeTip(e);
+}
+function hideTip(){ tip.classList.remove('show'); }
+
+board.addEventListener('mouseover', e => {
+  const el = e.target.closest('[data-note]');
+  showTip(el ? el.dataset.note : '', e);
+});
+board.addEventListener('mousemove', e => {
+  if (tip.classList.contains('show')) placeTip(e);
+});
+board.addEventListener('mouseout', e => {
+  const el = e.target.closest('[data-note]');
+  if (el) hideTip();
+});
+window.addEventListener('scroll', hideTip, true);
+
+/* ===================== 编辑 ===================== */
+let editingDate = null;
+const editMask = document.getElementById('editMask');
+
+function openEditor(ds){
+  editingDate = ds;
+  const d = parse(ds);
+  const e = entryOf(ds) || {};
+  const t = dayType(ds);
+  const typeName = t === 'holiday' ? '法定节假日' : (t === 'weekend' ? '周末' : '周中');
+  document.getElementById('edTitle').textContent =
+    (d.getMonth()+1) + '月' + d.getDate() + '日　' + WEEK_CN[d.getDay()];
+  document.getElementById('edSub').textContent = '当前类型：' + typeName + (changeTodayFlag(ds) ? '　·　今天' : '');
+  document.getElementById('edDuty').value = e.duty || '';
+  document.getElementById('edBackup').value = e.backup || '';
+  document.getElementById('edNote').value = e.note || '';
+  document.getElementById('edHoliday').checked = holidayMap.has(ds);
+  document.getElementById('edWorkday').checked = state.workdays.indexOf(ds) >= 0;
+  updateEdHint();
+  editMask.classList.add('show');
+  setTimeout(()=>document.getElementById('edDuty').focus(), 60);
+}
+function changeTodayFlag(ds){ return ds === fmt(new Date()); }
+
+function updateEdHint(){
+  const hint = document.getElementById('edHint');
+  hint.classList.remove('warn');
+  const dv = document.getElementById('edDuty').value.trim();
+  const bv = document.getElementById('edBackup').value.trim();
+  if (dv && bv && dv === bv){
+    hint.textContent = '⚠ 值班与备勤填了同一人（' + dv + '），同一天不应既值班又备勤，请修改其中一项。';
+    hint.classList.add('warn');
+    return;
+  }
+  const isH = document.getElementById('edHoliday').checked;
+  const isW = document.getElementById('edWorkday').checked;
+  let s = '';
+  if (isH) s = '标记为法定节假日，底色显示为红色，按"节假日值班"计入统计。';
+  else if (isW) s = '标记为调休上班，周末按工作日排班，当天单独计 1 个班次。';
+  else {
+    const wd = editingDate ? parse(editingDate).getDay() : 1;
+    s = (wd === 5 || wd === 6 || wd === 0)
+      ? '周五至周日按"周末"排班，同周五、六、日合并计 1 个班次。'
+      : '周一至周四按"周中"排班，每天计 1 个班次。';
+  }
+  hint.textContent = s;
+}
+['edDuty','edBackup'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', updateEdHint);
+});
+document.getElementById('edHoliday').addEventListener('change', function(){
+  if (this.checked) document.getElementById('edWorkday').checked = false;
+  updateEdHint();
+});
+document.getElementById('edWorkday').addEventListener('change', function(){
+  if (this.checked) document.getElementById('edHoliday').checked = false;
+  updateEdHint();
+});
+
+document.getElementById('edSave').addEventListener('click', ()=>{
+  const ds = editingDate;
+  const duty = document.getElementById('edDuty').value.trim();
+  const backup = document.getElementById('edBackup').value.trim();
+  const note = document.getElementById('edNote').value.trim();
+  const isH = document.getElementById('edHoliday').checked;
+  const isW = document.getElementById('edWorkday').checked;
+
+  /* 纠错：同一天值班与备勤为同一人 */
+  if (duty && backup && duty === backup){
+    const okAnyway = confirm('「' + duty + '」在同一天既被安排值班、又被安排备勤。\n\n'
+      + '正常情况下应由两人分别承担，确定仍要这样保存吗？\n（选“取消”可返回修改）');
+    if (!okAnyway) return;
+  }
+
+  /* 节假日标记 */
+  if (isH){
+    if (!holidayMap.has(ds)) state.holidays.push({start:ds, end:ds, name:'节假日'});
+  }else{
+    removeHolidayDate(ds);
+  }
+  /* 调休标记 */
+  const idx = state.workdays.indexOf(ds);
+  if (isW && idx < 0) state.workdays.push(ds);
+  if (!isW && idx >= 0) state.workdays.splice(idx,1);
+
+  if (duty || backup || note) state.entries[ds] = {duty, backup, note};
+  else delete state.entries[ds];
+
+  save(); closeMask('editMask'); render();
+});
+
+document.getElementById('edClear').addEventListener('click', ()=>{
+  if (!editingDate) return;
+  if (!confirm('确定清除 ' + editingDate + ' 的值班、备勤和备注？')) return;
+  delete state.entries[editingDate];
+  save(); closeMask('editMask'); render();
+});
+
+/* ===================== 在线同步（WebDAV） ===================== */
+function syncReady(){
+  const c = state.sync || {};
+  return !!(c.url && c.url.trim() && c.user);
+}
+function syncFileUrl(){
+  const c = state.sync;
+  let base = (c.url || '').trim();
+  if (!/\/$/.test(base)) base += '/';
+  const file = ((c.file || '').trim() || 'duty-roster.json').replace(/^\/+/, '');
+  /* encodeURI 会编码中文目录名和空格，且不会二次编码用户已填的 %xx */
+  return { base: base, file: file, url: encodeURI(base + file) };
+}
+function setStatus(msg){ const el = document.getElementById('syncStatus'); if (el) el.textContent = msg; }
+function davFetch(method, url, body){
+  const c = state.sync || {};
+  const auth = 'Basic ' + btoa(unescape(encodeURIComponent((c.user || '') + ':' + (c.pass || ''))));
+  const ctl = new AbortController();
+  const timer = setTimeout(()=>ctl.abort(), 20000);
+  const headers = { Authorization: auth };
+  if (body !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';
+  return fetch(url, { method: method, headers: headers, body: body, signal: ctl.signal })
+    .finally(()=>clearTimeout(timer));
+}
+function fetchFailMsg(err){
+  if (err && err.name === 'AbortError') return '连接超时（20 秒无响应），请检查地址和网络。';
+  return '连接失败：多半是服务端未允许浏览器跨域访问（CORS），或地址 / 网络有问题。'
+       + '坚果云官方服务可能不允许跨域，可改用自建 / NAS 的 WebDAV 并在服务端开启 CORS。';
+}
+/* 逐级创建云端目录（已存在时服务端返回 405，视为成功） */
+async function davEnsureDir(){
+  const { base } = syncFileUrl();
+  const m = /^(https?:\/\/[^\/]+)(\/.*)$/i.exec(base);
+  if (!m) return;
+  const origin = m[1];
+  const segs = m[2].replace(/\/+$/, '').split('/').filter(Boolean);
+  let acc = '';
+  for (const seg of segs){
+    acc += '/' + seg;
+    const r = await davFetch('MKCOL', encodeURI(origin + acc + '/'));
+    if (!r.ok && r.status !== 405 && r.status !== 409 && r.status !== 301)
+      throw new Error('创建云端目录失败（' + r.status + '）');
+  }
+}
+async function pushRemote(silent){
+  if (!syncReady()){
+    if (!silent) setStatus('请先填写服务器地址和账号，再点“保存配置”。');
+    return false;
+  }
+  const { url } = syncFileUrl();
+  try{
+    let r = await davFetch('PUT', url, JSON.stringify(state));
+    if (r.status === 404 || r.status === 409){
+      await davEnsureDir();
+      r = await davFetch('PUT', url, JSON.stringify(state));
+    }
+    if (!r.ok){
+      const msg = r.status === 401 ? '账号或密码不对（坚果云要用应用密码，不是登录密码）。'
+                : '上传失败：服务端返回 ' + r.status + '。';
+      if (!silent) setStatus('✗ ' + msg);
+      return false;
+    }
+    const t = new Date();
+    setStatus('✓ 已上传到云端 · ' + pad(t.getHours()) + ':' + pad(t.getMinutes()));
+    return true;
+  }catch(err){
+    if (!silent) setStatus('✗ ' + fetchFailMsg(err));
+    return false;
+  }
+}
+function mergeRemote(remote){
+  let added = 0, conflict = 0;
+  const remE = remote.entries || {};
+  Object.keys(remE).forEach(ds=>{
+    const r = remE[ds];
+    if (!r || (!r.duty && !r.backup && !r.note)) return;
+    const l = state.entries[ds];
+    if (!l){ state.entries[ds] = r; added++; }
+    else if (JSON.stringify(l) !== JSON.stringify(r)) conflict++;   /* 冲突以本机为准 */
+  });
+  const uni = (a, b) => { const s = (a || []).slice(); (b || []).forEach(x => { if (s.indexOf(x) < 0) s.push(x); }); return s; };
+  if (remote.people) state.people = uni(state.people, remote.people);
+  if (remote.workdays) state.workdays = uni(state.workdays, remote.workdays);
+  if (Array.isArray(remote.holidays)){
+    const key = h => (h.start || '') + '|' + (h.end || h.start || '') + '|' + (h.name || '');
+    const have = new Set((state.holidays || []).map(key));
+    remote.holidays.forEach(h => { if (h && h.start && !have.has(key(h))) state.holidays.push(h); });
+  }
+  return { added: added, conflict: conflict };
+}
+async function pullRemote(silent){
+  if (!syncReady()){
+    if (!silent) setStatus('请先填写服务器地址和账号，再点“保存配置”。');
+    return false;
+  }
+  const { url, file } = syncFileUrl();
+  let r;
+  try{ r = await davFetch('GET', url); }
+  catch(err){
+    if (!silent) setStatus('✗ ' + fetchFailMsg(err));
+    return false;
+  }
+  if (r.status === 401){
+    if (!silent) setStatus('✗ 账号或密码不对（坚果云要用应用密码，不是登录密码）。');
+    return false;
+  }
+  if (r.status === 404){
+    if (!silent) setStatus('云端还没有排班文件，点“上传到云端”即可创建。');
+    return false;
+  }
+  if (!r.ok){
+    if (!silent) setStatus('✗ 下载失败：服务端返回 ' + r.status + '。');
+    return false;
+  }
+  let remote;
+  try{ remote = JSON.parse(await r.text()); }
+  catch(e){
+    if (!silent) setStatus('✗ 云端文件不是有效的 JSON（' + file + '）。');
+    return false;
+  }
+  if (!remote || typeof remote !== 'object' || !remote.entries){
+    if (!silent) setStatus('✗ 云端文件格式不正确，请确认是否为本工具上传的备份。');
+    return false;
+  }
+  const st = mergeRemote(remote);
+  save(); render(); renderSettings();
+  const msg = '✓ 已与云端合并：从云端补入 ' + st.added + ' 天'
+    + (st.conflict ? '；' + st.conflict + ' 天两端不一致，已保留本机内容' : '')
+    + '（' + new Date().toTimeString().slice(0,8) + '）';
+  setStatus(msg);
+  if (!silent) alert('合并完成：从云端补入 ' + st.added + ' 天排班'
+    + (st.conflict ? '；另有 ' + st.conflict + ' 天两端不一致，已保留本机内容。' : '。'));
+  return true;
+}
+async function testRemote(){
+  if (!syncReady()){ setStatus('请先填写服务器地址和账号。'); return; }
+  setStatus('正在连接…');
+  const { url } = syncFileUrl();
+  let r;
+  try{ r = await davFetch('GET', url); }
+  catch(err){ setStatus('✗ ' + fetchFailMsg(err)); return; }
+  if (r.status === 401){ setStatus('✗ 账号或密码不对（坚果云要用应用密码）。'); return; }
+  if (r.status === 404){ setStatus('✓ 连接正常。云端还没有排班文件，点“上传到云端”即可创建。'); return; }
+  if (!r.ok){ setStatus('✗ 服务端返回 ' + r.status + '。'); return; }
+  setStatus('✓ 连接正常，云端已有排班文件。');
+}
+function saveSyncCfg(){
+  state.sync = {
+    url: document.getElementById('syncUrl').value.trim(),
+    user: document.getElementById('syncUser').value.trim(),
+    pass: document.getElementById('syncPass').value,
+    file: document.getElementById('syncFile').value.trim(),
+    auto: document.getElementById('syncAuto').checked
+  };
+  save();
+  setStatus(state.sync.auto ? '配置已保存，自动同步已开启。' : '配置已保存（自动同步未开启）。');
+}
+document.getElementById('btnSyncSave').addEventListener('click', saveSyncCfg);
+document.getElementById('btnSyncTest').addEventListener('click', testRemote);
+document.getElementById('btnSyncPull').addEventListener('click', ()=>pullRemote(false));
+document.getElementById('btnSyncPush').addEventListener('click', ()=>pushRemote(false));
+
+let syncTimer = null;
+function scheduleAutoSync(){
+  /* 云端同步已激活时走云数据库推送，不再走 WebDAV */
+  if (cloudActive){ scheduleCloudPush(); return; }
+  if (!state.sync || !state.sync.auto || !syncReady()) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(()=>pushRemote(true), 8000);
+}
+
+/* ===================== 云端同步（WorkBuddy 云数据库：电脑、手机共用一份数据） ===================== */
+let cloud = null;
+let cloudActive = false;
+let cloudPushTimer = null;
+let cloudPullTimer = null;
+let cloudKnown = {};           /* date -> 我方已知的云端 updated_at 时间戳(ms) */
+let cloudKnownSettings = '';   /* 云端设置 payload 的 JSON，用于判断是否需要推送 */
+const CLOUD_CFG = {
+  endpoint: 'https://duty-roster-98917.app.workbuddy.host',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+  publishableKey: 'wbpk_T03wCS3Ddm9oCEoPdmgqHN_Y2M1XtSEOZPBZPoud9OKaGkLNpjak9Dh'
+};
+
+function cloudStatus(msg){
+  const el = document.getElementById('cloudHint');
+  if (el) el.textContent = msg ? '☁ ' + msg : '';
+}
+
+function scheduleCloudPush(){
+  if (!cloudActive) return;
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(()=>cloudSync(false), 4000);
+}
+
+function initCloud(){
+  if (cloudActive) return;
+  if (location.protocol === 'file:'){
+    cloudStatus('本地模式（本地文件不连接云端，双击打开照常用）');
+    return;
+  }
+  if (!window.WorkBuddyCloud || !WorkBuddyCloud.createWorkBuddyCloud){
+    cloudStatus('本地模式（数据仅存本机）');
+    return;
+  }
+  try{
+    cloud = WorkBuddyCloud.createWorkBuddyCloud(CLOUD_CFG);
+  }catch(e){
+    cloudStatus('本地模式（云端组件初始化失败，数据仅存本机）');
+    return;
+  }
+  cloudActive = true;
+  cloudStatus('正在连接云端…');
+  cloudSync(true);
+  /* 每分钟拉取一次，及时看到其他设备的修改 */
+  cloudPullTimer = setInterval(()=>cloudSync(false), 60000);
+}
+window.__cloudRetry = initCloud;
+window.__cloudFail = function(){ cloudStatus('本地模式（云端组件未能加载，数据仅存本机）'); };
+
+function isEmptyRow(r){ return !r || (!r.duty && !r.backup && !r.note && !r.kind); }
+function uniArr(a, b){
+  const s = (a || []).slice();
+  (b || []).forEach(x => { if (s.indexOf(x) < 0) s.push(x); });
+  return s;
+}
+function uniHolidays(a, b){
+  const key = h => (h.start || '') + '|' + (h.end || h.start || '') + '|' + (h.name || '');
+  const out = (a || []).slice();
+  const have = new Set(out.map(key));
+  (b || []).forEach(h => { if (h && h.start && !have.has(key(h))) out.push(h); });
+  return out;
+}
+
+async function cloudSync(first){
+  if (!cloudActive || !cloud) return;
+  try{
+    /* ---- 拉取 ---- */
+    const { data: rows, error: e1 } = await cloud.database.from('roster_entries').select('*').limit(3000);
+    if (e1) throw e1;
+    const { data: srow, error: e2 } = await cloud.database.from('roster_settings').select('*').eq('id','main').maybeSingle();
+    if (e2) throw e2;
+
+    let adopted = 0, dropped = 0;
+    const nowKnown = {};
+    (rows || []).forEach(r => { if (r && r.date) nowKnown[r.date] = Date.parse(r.updated_at) || 0; });
+
+    /* 云端已删除的行：本机自上次同步后没改过 → 跟随删除 */
+    Object.keys(cloudKnown).forEach(ds => {
+      if (nowKnown[ds] !== undefined) return;
+      const l = state.entries[ds];
+      const lT = (l && l.t) || 0;
+      if (l && lT <= (cloudKnown[ds] || 0)){ delete state.entries[ds]; dropped++; }
+    });
+
+    /* 逐行合并：时间戳新的赢；墓碑更新的删除不采纳 */
+    (rows || []).forEach(r => {
+      const ds = r.date;
+      if (!ds) return;
+      const rT = nowKnown[ds];
+      if (isEmptyRow(r)){
+        const l = state.entries[ds];
+        const lT = (l && l.t) || 0;
+        if (l && rT > lT && !((state.tomb[ds] || 0) > rT)){ delete state.entries[ds]; dropped++; }
+        return;
+      }
+      const l = state.entries[ds];
+      const lT = (l && l.t) || 0;
+      const tb = state.tomb[ds] || 0;
+      if (l){
+        if (rT > lT && rT > tb){
+          state.entries[ds] = { duty: r.duty || '', backup: r.backup || '', note: r.note || '', kind: r.kind || '', t: rT };
+          adopted++;
+        }
+      } else if (!(tb > rT)){
+        state.entries[ds] = { duty: r.duty || '', backup: r.backup || '', note: r.note || '', kind: r.kind || '', t: rT };
+        adopted++;
+      }
+    });
+    cloudKnown = nowKnown;
+
+    /* ---- 设置（名单/节假日/调休）：并集合并，谁有就补谁 ---- */
+    const p = (srow && srow.payload) || {};
+    const before = JSON.stringify([state.people, state.holidays, state.workdays]);
+    state.people = uniArr(state.people, p.people || []);
+    state.workdays = uniArr(state.workdays, p.workdays || []);
+    state.holidays = uniHolidays(state.holidays, p.holidays || []);
+    const after = JSON.stringify([state.people, state.holidays, state.workdays]);
+
+    /* ---- 推送 ---- */
+    const upserts = [];
+    const dels = [];
+    Object.keys(state.entries).forEach(ds => {
+      const l = state.entries[ds];
+      const lT = (l && l.t) || 0;
+      if (cloudKnown[ds] !== undefined){
+        if (lT <= cloudKnown[ds]) return;              /* 云端已是此版本 */
+        if (first && lT === 0) return;                 /* 首次同步：旧数据以云端为准，不回写 */
+      }
+      upserts.push({
+        date: ds,
+        duty: l.duty || '', backup: l.backup || '', note: l.note || '', kind: l.kind || '',
+        updated_at: new Date().toISOString()
+      });
+    });
+    Object.keys(state.tomb).forEach(ds => {
+      if (state.entries[ds]) return;
+      if (cloudKnown[ds] === undefined && !first) return;   /* 云端本来就没有 */
+      dels.push(ds);
+    });
+
+    if (upserts.length){
+      const { error } = await cloud.database.from('roster_entries').upsert(upserts, { onConflict: 'date' });
+      if (error) throw error;
+      upserts.forEach(u => { cloudKnown[u.date] = Date.parse(u.updated_at); state.entries[u.date].t = Date.parse(u.updated_at); });
+    }
+    if (dels.length){
+      const { error } = await cloud.database.from('roster_entries').delete().in('date', dels);
+      if (error) throw error;
+      dels.forEach(ds => { delete cloudKnown[ds]; });
+    }
+    const payload = { people: state.people, holidays: state.holidays, workdays: state.workdays };
+    const payloadJson = JSON.stringify(payload);
+    if (payloadJson !== cloudKnownSettings){
+      const { error } = await cloud.database.from('roster_settings')
+        .upsert({ id: 'main', payload: payload, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      cloudKnownSettings = payloadJson;
+    }
+
+    if (after !== before){ save(); render(); renderSettings(); }
+    else if (adopted || dropped){ render(); }
+
+    const t = new Date();
+    const parts = [];
+    if (upserts.length) parts.push('上传 ' + upserts.length + ' 天');
+    if (adopted) parts.push('收到 ' + adopted + ' 天更新');
+    if (dropped) parts.push('移除 ' + dropped + ' 天');
+    if (dels.length) parts.push('删除 ' + dels.length + ' 天');
+    cloudStatus((parts.length ? '已同步（' + parts.join('，') + '）' : '已同步') + ' · ' + pad(t.getHours()) + ':' + pad(t.getMinutes()));
+  }catch(err){
+    const msg = (err && (err.message || err.code)) ? (err.message || err.code) : '未知错误';
+    cloudStatus('云端暂不可用，数据已保存在本机（' + msg + '）');
+    /* 保持 cloudActive，下一条自动同步和定时拉取会继续重试 */
+  }
+}
+
+/* ===================== 手机查看 · 添加到桌面 ===================== */
+function makeIconPng(size){
+  try{
+    const c = document.createElement('canvas');
+    const x = c.getContext && c.getContext('2d');
+    if (!x) return '';
+    const g = x.createLinearGradient(0, 0, size, size);
+    g.addColorStop(0, '#4a86c9'); g.addColorStop(1, '#2a5f9e');
+    x.fillStyle = g;
+    const r = size * 0.22;
+    x.beginPath();
+    x.moveTo(r, 0);
+    x.arcTo(size, 0, size, size, r);
+    x.arcTo(size, size, 0, size, r);
+    x.arcTo(0, size, 0, 0, r);
+    x.arcTo(0, 0, size, 0, r);
+    x.closePath();
+    x.fill();
+    x.fillStyle = '#fff';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = 'bold ' + Math.round(size * 0.5) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    x.fillText('值', size / 2, size * 0.52);
+    return c.toDataURL('image/png');
+  }catch(e){ return ''; }
+}
+let pwaInjected = false;
+function ensurePwaLinks(){
+  if (pwaInjected) return;
+  pwaInjected = true;
+  const icon = makeIconPng(512);
+  const img = document.getElementById('pwaIcon');
+  if (img && icon) img.src = icon;
+  try{
+    const icons = [
+      { src: makeIconPng(192), sizes: '192x192', type: 'image/png' },
+      { src: icon, sizes: '512x512', type: 'image/png' }
+    ].filter(i => i.src);
+    if (icons.length){
+      const manifest = {
+        name: '值班排班管理',
+        short_name: '值班排班',
+        start_url: location.href.split('#')[0],
+        display: 'standalone',
+        background_color: '#f4f6fa',
+        theme_color: '#2f6fb0',
+        icons: icons
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+      const link = document.createElement('link');
+      link.rel = 'manifest'; link.href = url;
+      document.head.appendChild(link);
+    }
+  }catch(e){ /* 某些环境不支持，不影响基本添加 */ }
+  if (icon){
+    const al = document.createElement('link');
+    al.rel = 'apple-touch-icon'; al.href = icon;
+    document.head.appendChild(al);
+  }
+}
+function deviceKind(){
+  const ua = navigator.userAgent || '';
+  if (/MicroMessenger|WeChat|DingTalk/i.test(ua)) return 'wx';
+  if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'pc';
+}
+function openPwaGuide(){
+  ensurePwaLinks();
+  const kind = deviceKind();
+  const names = { wx: '微信 / 钉钉内置浏览器', ios: 'iPhone / iPad（Safari）', android: '安卓手机（Chrome 等）', pc: '电脑' };
+  document.getElementById('pwaPlat').textContent = '当前设备：' + names[kind];
+  const steps = [];
+  if (kind === 'wx'){
+    steps.push('微信、钉钉内置浏览器无法添加到桌面。请点右上角菜单（…），选择“在浏览器打开”，再按下面步骤操作。');
+    steps.push('在系统浏览器中打开后，按下方对应步骤添加。');
+  }else if (kind === 'ios'){
+    steps.push('用 Safari 打开本页面（如果是刚从微信收到的文件，先存到“文件”再用 Safari 打开，或直接用 Safari 重新打开该文件）。');
+    steps.push('点浏览器底部的“分享”按钮（方框加向上箭头）。');
+    steps.push('在菜单中找到并点“添加到主屏幕”。');
+    steps.push('确认名称后点“添加”。桌面上出现“值班排班”图标，点开即用。');
+  }else if (kind === 'android'){
+    steps.push('用 Chrome 或系统浏览器打开本页面。');
+    steps.push('点浏览器右上角“⋮”菜单。');
+    steps.push('选择“添加到主屏幕”或“安装应用”，按提示确认。');
+    steps.push('桌面上出现“值班排班”图标，点开即用（部分手机可长按图标固定）。');
+  }else{
+    steps.push('手机上使用：把这份 HTML 文件通过微信“文件传输助手”发到手机，用系统浏览器打开后按 iPhone / 安卓步骤添加到桌面。');
+    steps.push('电脑上使用：按 Ctrl+D 收藏本页即可。');
+    steps.push('想在手机上看到最新排班：先在电脑“设置 → 在线同步”配好 WebDAV 并上传，手机打开同一页面（配置相同的同步信息）时会自动从云端拉取合并。');
+  }
+  document.getElementById('pwaSteps').innerHTML = steps.map((s,i)=>
+    '<div class="step"><span class="n">' + (i+1) + '</span><span>' + esc(s) + '</span></div>'
+  ).join('');
+  document.getElementById('pwaMask').classList.add('show');
+}
+
+/* ===================== 弹层通用 ===================== */
+function closeMask(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click', ()=>closeMask(b.dataset.close));
+});
+document.querySelectorAll('.mask').forEach(m=>{
+  m.addEventListener('mousedown', e=>{ if (e.target === m) m.classList.remove('show'); });
+});
+document.addEventListener('keydown', e=>{
+  if (e.key === 'Escape'){ document.querySelectorAll('.mask.show').forEach(m=>m.classList.remove('show')); }
+});
+
+/* ===================== 设置 ===================== */
+function renderSettings(){
+  document.getElementById('peopleChips').innerHTML = (state.people||[]).map((p,i)=>
+    '<span class="chip"><b>' + esc(p) + '</b><button data-delperson="' + i + '" title="删除">✕</button></span>'
+  ).join('') || '<span class="hintline">暂无人员</span>';
+
+  const hs = (state.holidays||[]).slice().sort((a,b)=> a.start < b.start ? -1 : 1);
+  document.getElementById('holidayList').innerHTML = hs.map((h,i)=>{
+    const key = state.holidays.indexOf(h);
+    return '<div class="hitem"><span class="hn">' + esc(h.name || '节假日') + '</span>'
+         + '<span class="hd">' + h.start + ' 至 ' + (h.end || h.start) + '</span>'
+         + '<button data-delhol="' + key + '" title="删除">✕</button></div>';
+  }  ).join('') || '<span class="hintline">暂无节假日设置</span>';
+
+  const sc = Object.assign(DEF_SYNC(), state.sync || {});
+  const setv = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setv('syncUrl', sc.url); setv('syncUser', sc.user);
+  setv('syncPass', sc.pass); setv('syncFile', sc.file);
+  const sa = document.getElementById('syncAuto'); if (sa) sa.checked = !!sc.auto;
+  const st = document.getElementById('syncStatus');
+  if (st && (!st.textContent || st.textContent === '未配置.' || st.textContent === '未配置。')){
+    st.textContent = syncReady()
+      ? (sc.auto ? '已配置，自动同步开启中。' : '已配置，自动同步未开启。')
+      : '未配置。';
+  }
+}
+
+document.getElementById('btnSettings').addEventListener('click', ()=>{
+  renderSettings();
+  document.getElementById('setMask').classList.add('show');
+});
+
+document.getElementById('peopleChips').addEventListener('click', e=>{
+  const b = e.target.closest('[data-delperson]');
+  if (!b) return;
+  const i = +b.dataset.delperson;
+  if (!confirm('删除人员「' + state.people[i] + '」？已排班记录不会自动清除。')) return;
+  state.people.splice(i,1); save(); renderSettings(); render();
+});
+
+document.getElementById('addPerson').addEventListener('click', ()=>{
+  const inp = document.getElementById('newPerson');
+  const v = inp.value.trim();
+  if (!v) return;
+  if (state.people.indexOf(v) >= 0){ alert('该人员已存在'); return; }
+  state.people.push(v); inp.value = '';
+  save(); renderSettings(); render();
+});
+document.getElementById('newPerson').addEventListener('keydown', e=>{
+  if (e.key === 'Enter') document.getElementById('addPerson').click();
+});
+
+document.getElementById('holidayList').addEventListener('click', e=>{
+  const b = e.target.closest('[data-delhol]');
+  if (!b) return;
+  state.holidays.splice(+b.dataset.delhol,1);
+  save(); renderSettings(); render();
+});
+
+document.getElementById('addHoliday').addEventListener('click', ()=>{
+  const s = document.getElementById('holStart').value;
+  const en = document.getElementById('holEnd').value || s;
+  const nm = document.getElementById('holName').value.trim() || '节假日';
+  if (!s){ alert('请选择开始日期'); return; }
+  if (en < s){ alert('结束日期不能早于开始日期'); return; }
+  state.holidays.push({start:s, end:en, name:nm});
+  document.getElementById('holStart').value = '';
+  document.getElementById('holEnd').value = '';
+  document.getElementById('holName').value = '';
+  save(); renderSettings(); render();
+});
+
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  if (!confirm('将清空全部排班记录（人员名单与节假日设置保留），确定？')) return;
+  state.entries = {};
+  save(); renderSettings(); render();
+});
+document.getElementById('btnSeed').addEventListener('click', ()=>{
+  if (!confirm('将载入 7 月—11 月的示例排班数据（会覆盖现有排班记录），确定？')) return;
+  state.entries = seedEntries();
+  save(); renderSettings(); render();
+});
+
+/* ===================================================================
+   Excel（.xlsx）读写 —— 纯前端单文件实现，不依赖任何外部库
+   写：按 OOXML 规范拼出工作表 XML，用 ZIP（store 方式）打包
+   读：解 ZIP（自实现 deflate 解压）→ 读工作表 XML → 还原二维数组
+   =================================================================== */
+const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/* ---------- 基础字节工具 ---------- */
+const CRC_TABLE = (function(){
+  const t = new Uint32Array(256);
+  for (let i=0;i<256;i++){
+    let c = i;
+    for (let k=0;k<8;k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for (let i=0;i<u8.length;i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+const b16 = v => new Uint8Array([v & 255, (v >>> 8) & 255]);
+const b32 = v => new Uint8Array([v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]);
+const encUTF8 = s => new TextEncoder().encode(s);
+function u8cat(list){
+  const n = list.reduce((s,a)=>s+a.length,0);
+  const out = new Uint8Array(n);
+  let p = 0;
+  list.forEach(a=>{ out.set(a,p); p += a.length; });
+  return out;
+}
+
+/* ---------- 打包 ZIP（store，即不压缩） ---------- */
+function zipStore(files){
+  const parts = [], cdir = [];
+  const DOS_DATE = 23585;   /* 2026-01-01 */
+  let off = 0;
+  files.forEach(function(f){
+    const nb = encUTF8(f.name), db = encUTF8(f.text);
+    const crc = crc32(db);
+    const lh = u8cat([
+      b32(0x04034b50), b16(20), b16(0x0800), b16(0), b16(0), b16(DOS_DATE),
+      b32(crc), b32(db.length), b32(db.length), b16(nb.length), b16(0)
+    ]);
+    parts.push(lh, nb, db);
+    cdir.push(u8cat([
+      b32(0x02014b50), b16(20), b16(20), b16(0x0800), b16(0), b16(0), b16(DOS_DATE),
+      b32(crc), b32(db.length), b32(db.length), b16(nb.length), b16(0), b16(0),
+      b16(0), b16(0), b32(0), b32(off)
+    ]), nb);
+    off += lh.length + nb.length + db.length;
+  });
+  const cd = u8cat(cdir);
+  const eocd = u8cat([
+    b32(0x06054b50), b16(0), b16(0), b16(files.length), b16(files.length),
+    b32(cd.length), b32(off), b16(0)
+  ]);
+  return u8cat(parts.concat([cd, eocd]));
+}
+
+/* ---------- 反向：解 ZIP ---------- */
+function zipRead(u8){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  const lim = Math.max(0, u8.length - 66000);
+  for (let i = u8.length - 22; i >= lim; i--){
+    if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('文件结构异常，不是有效的 xlsx');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const map = {};
+  for (let n=0;n<count;n++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const fnl = dv.getUint16(p + 28, true);
+    const exl = dv.getUint16(p + 30, true);
+    const cml = dv.getUint16(p + 32, true);
+    const lo = dv.getUint32(p + 42, true);
+    const name = new TextDecoder('utf-8').decode(u8.subarray(p + 46, p + 46 + fnl));
+    const lfnl = dv.getUint16(lo + 26, true);
+    const lexl = dv.getUint16(lo + 28, true);
+    const s = lo + 30 + lfnl + lexl;
+    map[name] = {method: method, data: u8.subarray(s, s + csize)};
+    p += 46 + fnl + exl + cml;
+  }
+  return map;
+}
+
+/* ---------- deflate 解压（RFC1951，纯 JS，兼容旧版浏览器） ---------- */
+const INF_LBASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+const INF_LEXT  = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+const INF_DBASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+const INF_DEXT  = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+
+function inflateRaw(data){
+  let pos = 0, bb = 0, bc = 0;
+  const out = [];
+  function bits(n){
+    while (bc < n){ bb |= (data[pos++] || 0) << bc; bc += 8; }
+    const v = bb & ((1 << n) - 1);
+    bb >>>= n; bc -= n;
+    return v;
+  }
+  function build(lens){
+    let max = 0;
+    for (let i=0;i<lens.length;i++) if (lens[i] > max) max = lens[i];
+    const cnt = new Array(max + 1).fill(0);
+    for (let i=0;i<lens.length;i++) if (lens[i]) cnt[lens[i]]++;
+    const next = new Array(max + 1).fill(0);
+    let code = 0;
+    cnt[0] = 0;
+    for (let b=1;b<=max;b++){ code = (code + cnt[b-1]) << 1; next[b] = code; }
+    const map = new Map();
+    for (let i=0;i<lens.length;i++){
+      const l = lens[i];
+      if (l) map.set(l * 65536 + next[l]++, i);
+    }
+    return {map: map, max: max};
+  }
+  function sym(t){
+    let code = 0;
+    for (let len=1; len<=t.max; len++){
+      code = (code << 1) | bits(1);
+      const s = t.map.get(len * 65536 + code);
+      if (s !== undefined) return s;
+    }
+    throw new Error('deflate 数据损坏');
+  }
+  function block(ll, dd){
+    for (;;){
+      const s = sym(ll);
+      if (s === 256) return;
+      if (s < 256){ out.push(s); continue; }
+      const li = s - 257;
+      const len = INF_LBASE[li] + bits(INF_LEXT[li]);
+      const di = sym(dd);
+      const dist = INF_DBASE[di] + bits(INF_DEXT[di]);
+      const start = out.length - dist;
+      if (start < 0) throw new Error('deflate 数据损坏');
+      for (let i=0;i<len;i++) out.push(out[start + i]);
+    }
+  }
+  let final = 0;
+  while (!final){
+    final = bits(1);
+    const type = bits(2);
+    if (type === 0){
+      bb = 0; bc = 0;                       /* 对齐到字节边界 */
+      const len = data[pos] | (data[pos+1] << 8);
+      pos += 4;
+      for (let i=0;i<len;i++) out.push(data[pos++]);
+    } else if (type === 1){
+      const lens = new Array(288);
+      for (let i=0;i<288;i++) lens[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+      block(build(lens), build(new Array(30).fill(5)));
+    } else if (type === 2){
+      const hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
+      const order = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+      const cl = new Array(19).fill(0);
+      for (let i=0;i<hclen;i++) cl[order[i]] = bits(3);
+      const ct = build(cl);
+      const lens = [];
+      while (lens.length < hlit + hdist){
+        const s = sym(ct);
+        if (s < 16) lens.push(s);
+        else if (s === 16){ const p = lens[lens.length-1], r = 3 + bits(2); for (let i=0;i<r;i++) lens.push(p); }
+        else if (s === 17){ const r = 3 + bits(3); for (let i=0;i<r;i++) lens.push(0); }
+        else { const r = 11 + bits(7); for (let i=0;i<r;i++) lens.push(0); }
+      }
+      block(build(lens.slice(0, hlit)), build(lens.slice(hlit)));
+    } else {
+      throw new Error('deflate 数据损坏');
+    }
+  }
+  return new Uint8Array(out);
+}
+
+/* ---------- 读取 xlsx 为二维数组 ---------- */
+function zipText(zip, name){
+  const e = zip[name];
+  if (!e) return null;
+  if (e.method === 0) return new TextDecoder('utf-8').decode(e.data);
+  if (e.method === 8) return new TextDecoder('utf-8').decode(inflateRaw(e.data));
+  throw new Error('不支持的压缩方式（' + e.method + '）');
+}
+function colIndex(ref){
+  const m = /^([A-Z]+)/i.exec(ref || '');
+  if (!m) return 0;
+  let n = 0;
+  for (const ch of m[1].toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+function xCellText(c, shared){
+  const t = c.getAttribute('t');
+  if (t === 'inlineStr'){
+    return [...c.getElementsByTagNameNS('*','t')].map(x=>x.textContent).join('');
+  }
+  const v = c.getElementsByTagNameNS('*','v')[0];
+  if (!v) return '';
+  const raw = v.textContent;
+  if (t === 's'){ const i = +raw; return shared[i] == null ? '' : shared[i]; }
+  return raw;
+}
+function readXlsxMatrix(buf){
+  const u8 = new Uint8Array(buf);
+  if (u8[0] !== 0x50 || u8[1] !== 0x4B) throw new Error('不是 .xlsx 文件（旧版 .xls 请先另存为 .xlsx 或 .csv）');
+  const zip = zipRead(u8);
+  const P = new DOMParser();
+  let target = 'xl/worksheets/sheet1.xml';
+  const wbTxt = zipText(zip, 'xl/workbook.xml');
+  const relTxt = zipText(zip, 'xl/_rels/workbook.xml.rels');
+  if (wbTxt){
+    const wb = P.parseFromString(wbTxt, 'application/xml');
+    const rels = {};
+    if (relTxt){
+      const rd = P.parseFromString(relTxt, 'application/xml');
+      [...rd.getElementsByTagNameNS('*','Relationship')].forEach(x=>{
+        rels[x.getAttribute('Id')] = x.getAttribute('Target');
+      });
+    }
+    const sheets = [...wb.getElementsByTagNameNS('*','sheet')];
+    const pick = sheets.find(s => /排班|值班/.test(s.getAttribute('name') || '')) || sheets[0];
+    if (pick){
+      const rid = pick.getAttribute('r:id') || pick.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+      let tg = rid ? rels[rid] : '';
+      if (tg){
+        tg = tg.replace(/^\/+/, '');
+        if (tg.slice(0,3) !== 'xl/') tg = 'xl/' + tg;
+        target = tg;
+      }
+    }
+  }
+  const sheetTxt = zipText(zip, target);
+  if (!sheetTxt) throw new Error('未找到工作表数据');
+  let shared = [];
+  const sharedTxt = zipText(zip, 'xl/sharedStrings.xml');
+  if (sharedTxt){
+    const sd = P.parseFromString(sharedTxt, 'application/xml');
+    shared = [...sd.getElementsByTagNameNS('*','si')].map(si =>
+      [...si.getElementsByTagNameNS('*','t')].map(t => t.textContent).join(''));
+  }
+  const doc = P.parseFromString(sheetTxt, 'application/xml');
+  const matrix = [];
+  [...doc.getElementsByTagNameNS('*','row')].forEach(r=>{
+    const cells = [];
+    [...r.getElementsByTagNameNS('*','c')].forEach(c=>{
+      const ref = c.getAttribute('r') || '';
+      const ci = ref ? colIndex(ref) : cells.length;
+      cells[ci] = xCellText(c, shared);
+    });
+    matrix.push(cells);
+  });
+  return matrix;
+}
+
+/* ---------- 生成 xlsx ---------- */
+function xmlEsc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function colName(i){
+  let s = '', n = i + 1;
+  while (n > 0){ const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+const XLSX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  + '<fonts count="2"><font><sz val="11"/><name val="等线"/></font>'
+  + '<font><b/><sz val="11"/><color rgb="FF1E3A5F"/><name val="等线"/></font></fonts>'
+  + '<fills count="3"><fill><patternFill patternType="none"/></fill>'
+  + '<fill><patternFill patternType="gray125"/></fill>'
+  + '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF2FD"/><bgColor indexed="64"/></patternFill></fill></fills>'
+  + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+  + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+  + '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'
+  + '<cellStyles count="1"><cellStyle name="常规" xfId="0" builtinId="0"/></cellStyles>'
+  + '</styleSheet>';
+
+function sheetXmlOf(sh){
+  const cols = (sh.cols || []).map((w,i)=>
+    '<col min="' + (i+1) + '" max="' + (i+1) + '" width="' + w + '" customWidth="1"/>').join('');
+  const rows = (sh.rows || []).map((cells, ri)=>{
+    const cs = cells.map((v, ci)=>{
+      const ref = colName(ci) + (ri+1);
+      const st = ri === 0 ? ' s="1"' : '';
+      if (v === '' || v == null) return '<c r="' + ref + '"' + st + '/>';
+      if (typeof v === 'number') return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
+      return '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
+    }).join('');
+    return '<row r="' + (ri+1) + '">' + cs + '</row>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<sheetViews><sheetView workbookViewId="0">'
+    + '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+    + '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16.5"/>'
+    + (cols ? '<cols>' + cols + '</cols>' : '')
+    + '<sheetData>' + rows + '</sheetData></worksheet>';
+}
+
+function buildXlsx(sheets){
+  const files = [];
+  const over = sheets.map((s,i)=>
+    '<Override PartName="/xl/worksheets/sheet' + (i+1)
+    + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('');
+  const sheetsXml = sheets.map((s,i)=>
+    '<sheet name="' + xmlEsc(s.name) + '" sheetId="' + (i+1) + '" r:id="rId' + (i+1) + '"/>').join('');
+  const relsXml = sheets.map((s,i)=>
+    '<Relationship Id="rId' + (i+1)
+    + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"'
+    + ' Target="worksheets/sheet' + (i+1) + '.xml"/>').join('')
+    + '<Relationship Id="rId' + (sheets.length+1)
+    + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+
+  files.push({name:'[Content_Types].xml', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + over + '</Types>'});
+  files.push({name:'_rels/.rels', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '</Relationships>'});
+  files.push({name:'xl/workbook.xml', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheets>' + sheetsXml + '</sheets></workbook>'});
+  files.push({name:'xl/_rels/workbook.xml.rels', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + relsXml + '</Relationships>'});
+  files.push({name:'xl/styles.xml', text: XLSX_STYLES});
+  sheets.forEach((s,i)=> files.push({name:'xl/worksheets/sheet' + (i+1) + '.xml', text: sheetXmlOf(s)}));
+  return zipStore(files);
+}
+
+/* ---------- 下载 ---------- */
+function downloadBytes(bytes, filename, mime){
+  const blob = new Blob([bytes], {type: mime || 'application/octet-stream'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+}
+
+/* ===================================================================
+   模板下载
+   =================================================================== */
+function downloadTemplate(){
+  const rows = [
+    ['日期','值班领导','备勤领导','备注','类型'],
+    ['2027-01-01','张三','李四','示例行，导入前请改成实际内容',''],
+    ['2027-01-02','张三','李四','示例行',''],
+    ['2027-01-03','张三','李四','示例行',''],
+    ['2027-01-04','王五','张三','示例行：周中单日',''],
+    ['2027-01-05','王五','张三','','']
+  ];
+  const tips = [
+    ['值班排班表 · 填写说明'],
+    [''],
+    ['一、基本规则'],
+    ['1. 第 1 行是表头（日期 / 值班领导 / 备勤领导 / 备注 / 类型），请勿删除、改名或调换顺序。'],
+    ['2. 从第 2 行开始填写，一行代表一天。周五、周六、周日各占一行，三天都要填（同一人值班就复制三行）。'],
+    ['3. “值班排班”表里第 2—6 行是 2027 年 1 月的示例数据，导入前请改成自己的内容，或整行删除后重填。'],
+    [''],
+    ['二、各列怎么填'],
+    ['日期：可填 2026-11-06、2026/11/6、20261106；不带年份的 11.6 按网页当前查看的年份补全；'],
+    ['　　　也可填区间 2026-11-06~2026-11-08 或 11.6-11.8，导入时自动按天展开。'],
+    ['值班领导 / 备勤领导：填姓名，留空表示当天不安排。人员可参照第四部分的名单；表里出现的新姓名，导入后会自动加入名单。'],
+    ['备注：只在网页上鼠标悬停时显示，可写“原值班某人（公差）”“值班改为某人”等，不占版面。'],
+    ['类型：留空＝按日历自动判断（周一至周四为周中，周五至周日为周末）；'],
+    ['　　　填“节假日”＝标记为法定节假日，红色底色；填“调休上班”＝周末按工作日排，单独计班次。'],
+    [''],
+    ['三、导入后的处理'],
+    ['1. 导入前会先预览：可导入多少天、与现有记录重叠多少天，确认后再写入。'],
+    ['2. 重叠日期可选择“覆盖”或“只补充空白日期”。'],
+    ['3. 导入只影响表格中出现的日期，其余排班、人员名单、节假日设置都保持不变。'],
+    ['4. 数据保存在本机浏览器，换电脑或清理浏览器前请先“导出备份（JSON）”。'],
+    [''],
+    ['四、当前人员名单（可直接复制到“值班领导”列）']
+  ];
+  (state.people || []).forEach((p,i)=> tips.push([(i+1) + '. ' + p]));
+
+  const bytes = buildXlsx([
+    {name:'值班排班', cols:[14, 12, 12, 34, 12], rows: rows},
+    {name:'填写说明', cols:[100], rows: tips}
+  ]);
+  downloadBytes(bytes, '值班排班导入模板.xlsx', MIME_XLSX);
+}
+
+/* ===================================================================
+   导入：解析表格 → 预览 → 写入
+   =================================================================== */
+function dateNorm(s){
+  s = String(s == null ? '' : s).trim();
+  if (!s) return '';
+  let m = /^(\d{4})[-\/\.年](\d{1,2})[-\/\.月](\d{1,2})日?/.exec(s);
+  if (m) return m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
+  m = /^(\d{4})(\d{2})(\d{2})$/.exec(s);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  /* 只有月日（如 7.24、11/6、11月6日）：按当前查看的年份补全 */
+  m = /^(\d{1,2})[-\/\.月](\d{1,2})日?$/.exec(s);
+  if (m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31){
+    return String(cursor.getFullYear()) + '-' + pad(+m[1]) + '-' + pad(+m[2]);
+  }
+  if (/^\d+(\.\d+)?$/.test(s)){                   /* Excel 日期序列号 */
+    const n = Math.floor(+s);
+    if (n > 20000 && n < 80000){
+      const d = new Date(Date.UTC(1899,11,30) + n * 86400000);
+      return d.getUTCFullYear() + '-' + pad(d.getUTCMonth()+1) + '-' + pad(d.getUTCDate());
+    }
+  }
+  return '';
+}
+function dateExpand(s){
+  s = String(s == null ? '' : s).trim();
+  let parts = s.split(/[~～至]/);
+  if (parts.length < 2){                          /* 7.24-7.26 这类写法 */
+    const m = /^(\d{1,2}[.\/]\d{1,2})\s*[-—–]{1,2}\s*(\d{1,2}[.\/]\d{1,2})$/.exec(s);
+    if (m) parts = [m[1], m[2]];
+  }
+  const a = dateNorm(parts[0]);
+  if (!a) return [];
+  if (parts.length < 2) return [a];
+  let b = dateNorm(parts[1]);
+  if (!b) return [a];
+  if (b < a) b = (parseInt(b.slice(0,4),10) + 1) + b.slice(4);
+  const out = [];
+  let d = parse(a), end = parse(b), guard = 0;
+  while (d <= end && guard++ < 400){ out.push(fmt(d)); d = addDays(d,1); }
+  return out;
+}
+function typeNorm(s){
+  s = String(s == null ? '' : s).trim();
+  if (!s) return '';
+  if (/节假|节日|放假/.test(s)) return 'holiday';
+  if (/调休|上班|工作日/.test(s)) return 'workday';
+  return '';
+}
+function textDecode(buf){
+  const u8 = new Uint8Array(buf);
+  if (u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF) return new TextDecoder('utf-8').decode(u8.subarray(3));
+  try { return new TextDecoder('utf-8', {fatal:true}).decode(u8); }
+  catch(e){
+    try { return new TextDecoder('gbk').decode(u8); }
+    catch(e2){ return new TextDecoder('utf-8').decode(u8); }
+  }
+}
+function csvParse(text){
+  const rows = [];
+  let row = [], f = '', q = false;
+  for (let i=0;i<text.length;i++){
+    const ch = text[i];
+    if (q){
+      if (ch === '"'){ if (text[i+1] === '"'){ f += '"'; i++; } else q = false; }
+      else f += ch;
+    }else{
+      if (ch === '"') q = true;
+      else if (ch === ',' || ch === '\t'){ row.push(f); f = ''; }
+      else if (ch === '\n'){ row.push(f); rows.push(row); row = []; f = ''; }
+      else if (ch === '\r'){ /* 忽略 */ }
+      else f += ch;
+    }
+  }
+  if (f !== '' || row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+
+/* 把二维数组解析成 {rows:[{date,duty,backup,note,type}], errs:[]} */
+function parseSheetRows(matrix){
+  const HEAD = [
+    ['date',   /日期|时间|^date$/i],
+    ['backup', /备勤|备班|替补/],
+    ['duty',   /值班|带班|值班领导/],
+    ['note',   /备注|说明|缘由/],
+    ['type',   /类型|属性|类别|标记/]
+  ];
+  let headRow = -1, cols = {};
+  for (let i=0;i<Math.min(matrix.length, 12);i++){
+    const r = (matrix[i] || []).map(x=>String(x == null ? '' : x).trim());
+    if (r.some(c=>/日期|时间/i.test(c)) && r.some(c=>/值班|备勤/.test(c))){
+      headRow = i;
+      const used = {};
+      r.forEach((c, idx)=>{
+        for (const [key, re] of HEAD){
+          if (!used[key] && re.test(c)){ cols[key] = idx; used[key] = 1; break; }
+        }
+      });
+      break;
+    }
+  }
+  if (headRow < 0){                                  /* 没有表头则按列序 */
+    headRow = 0;
+    cols = {date:0, duty:1, backup:2, note:3, type:4};
+  }
+  if (cols.date == null) cols.date = 0;
+
+  const rows = [], errs = [];
+  for (let i=headRow+1;i<matrix.length;i++){
+    const r = matrix[i] || [];
+    const cell = k => (cols[k] == null ? '' : String(r[cols[k]] == null ? '' : r[cols[k]]).trim());
+    const rawDate = cell('date');
+    if (!rawDate) continue;
+    const dates = dateExpand(rawDate);
+    if (!dates.length){ errs.push('第 ' + (i+1) + ' 行：日期无法识别「' + rawDate + '」'); continue; }
+    const duty = cell('duty'), backup = cell('backup'), note = cell('note'), type = typeNorm(cell('type'));
+    dates.forEach(ds => rows.push({date:ds, duty:duty, backup:backup, note:note, type:type}));
+  }
+  return {rows:rows, errs:errs};
+}
+
+/* 写入状态 */
+function isHolidayDate(ds){
+  return (state.holidays || []).some(h => ds >= h.start && ds <= (h.end || h.start));
+}
+function applyImportRows(rows, mode){
+  let written = 0, skipped = 0;
+  const newPeople = [];
+  rows.forEach(r=>{
+    const ds = r.date;
+    const exist = state.entries[ds];
+    if (mode === 'fill' && exist){ skipped++; return; }
+
+    if (r.type === 'holiday'){
+      if (!isHolidayDate(ds)) state.holidays.push({start:ds, end:ds, name:'节假日'});
+    }else if (r.type === 'workday'){
+      if (isHolidayDate(ds)) removeHolidayDate(ds);
+      if (state.workdays.indexOf(ds) < 0) state.workdays.push(ds);
+    }
+    if (r.duty || r.backup || r.note){
+      state.entries[ds] = {duty:r.duty, backup:r.backup, note:r.note};
+      written++;
+      [r.duty, r.backup].forEach(n=>{
+        if (n && state.people.indexOf(n) < 0 && newPeople.indexOf(n) < 0) newPeople.push(n);
+      });
+    }else if (mode === 'overwrite' && exist){
+      delete state.entries[ds];
+      written++;
+    }
+  });
+  newPeople.forEach(n => state.people.push(n));
+  return {written:written, skipped:skipped, people:newPeople.length};
+}
+
+/* 预览 */
+let pendingImport = null;
+function renderImportPreview(fname){
+  const rows = pendingImport.rows.slice().sort((a,b)=> a.date < b.date ? -1 : 1);
+  const errs = pendingImport.errs;
+  const dup = rows.filter(r => state.entries[r.date]).length;
+  const days = rows.length;
+
+  document.getElementById('impFile').textContent = fname;
+  const span = (k, v, bad) => '<span>' + k + ' <b' + (bad ? ' style="color:#b4443f"' : '') + '>' + v + '</b></span>';
+  document.getElementById('impStat').innerHTML =
+      span('可导入', days + ' 天')
+    + span('日期范围', rows[0].date + ' 至 ' + rows[rows.length-1].date)
+    + span('与现有记录重叠', dup + ' 天', dup > 0)
+    + (errs.length ? span('忽略', errs.length + ' 行', true) : '');
+
+  const MAX = 40;
+  let html = '<tr><th>日期</th><th>星期</th><th>类型</th><th>值班领导</th><th>备勤领导</th><th>备注</th></tr>';
+  rows.slice(0, MAX).forEach(r=>{
+    const d = parse(r.date);
+    const t = r.type === 'holiday' ? '节假日' : r.type === 'workday' ? '调休上班' : (dayType(r.date) === 'weekend' ? '周末' : '周中');
+    html += '<tr' + (state.entries[r.date] ? ' class="dup"' : '') + '>'
+      + '<td>' + r.date + '</td>'
+      + '<td>' + WEEK_CN[d.getDay()] + '</td>'
+      + '<td>' + t + '</td>'
+      + '<td class="l">' + (esc(r.duty) || '<span style="color:#c3cdd9">—</span>') + '</td>'
+      + '<td class="l">' + (esc(r.backup) || '<span style="color:#c3cdd9">—</span>') + '</td>'
+      + '<td class="l" title="' + esc(r.note) + '">' + (esc(r.note) || '') + '</td>'
+      + '</tr>';
+  });
+  if (rows.length > MAX) html += '<tr><td class="impmore" colspan="6">…… 另有 ' + (rows.length - MAX) + ' 行未列出，导入时会一并处理</td></tr>';
+  document.getElementById('impTable').innerHTML = html;
+
+  const ew = document.getElementById('impErrWrap');
+  if (errs.length){
+    ew.style.display = '';
+    document.getElementById('impErr').innerHTML = errs.slice(0, 6).map(esc).join('<br>')
+      + (errs.length > 6 ? '<br>…… 其余 ' + (errs.length - 6) + ' 行同样被忽略' : '');
+  }else{
+    ew.style.display = 'none';
+  }
+}
+
+async function openImportFile(file){
+  try{
+    const buf = await file.arrayBuffer();
+    const matrix = /\.csv$|\.txt$/i.test(file.name) ? csvParse(textDecode(buf)) : readXlsxMatrix(buf);
+    const res = parseSheetRows(matrix);
+    if (!res.rows.length){
+      alert('没有解析到可用数据。\n' + (res.errs.length
+        ? '问题：\n' + res.errs.slice(0,5).join('\n')
+        : '请确认第 1 行为表头，且“日期”列填写正确。可先下载模板对照。'));
+      return;
+    }
+    pendingImport = res;
+    document.querySelector('input[name="impMode"][value="overwrite"]').checked = true;
+    renderImportPreview(file.name);
+    document.getElementById('impMask').classList.add('show');
+  }catch(err){
+    alert('读取失败：' + (err && err.message ? err.message : err));
+  }
+}
+
+document.getElementById('impOk').addEventListener('click', ()=>{
+  if (!pendingImport) return;
+  const el = document.querySelector('input[name="impMode"]:checked');
+  const mode = el ? el.value : 'overwrite';
+  const st = applyImportRows(pendingImport.rows, mode);
+  const first = pendingImport.rows.map(r=>r.date).sort()[0];
+  pendingImport = null;
+  save();
+  closeMask('impMask');
+  if (first) cursor = parse(first);
+  render();
+  alert('导入完成：写入 ' + st.written + ' 天'
+    + (st.skipped ? '，跳过 ' + st.skipped + ' 天（已有记录）' : '')
+    + (st.people ? '，新增人员 ' + st.people + ' 人' : '') + '。'
+    + (findConflicts().length ? '\n\n注意：有 ' + findConflicts().length
+        + ' 天值班与备勤填了同一人，已在页面上方标红，请逐条核对修改。' : ''));
+});
+
+/* ===================================================================
+   导出
+   =================================================================== */
+function exportXlsx(){
+  const dates = Object.keys(state.entries).filter(d => state.entries[d]).sort();
+  if (!dates.length){ alert('当前没有排班数据'); return; }
+  const rows = [['日期','星期','日期类型','值班领导','备勤领导','备注']];
+  dates.forEach(ds=>{
+    const e = state.entries[ds], t = dayType(ds);
+    rows.push([
+      ds,
+      WEEK_CN[parse(ds).getDay()],
+      t === 'holiday' ? '法定节假日' : (t === 'weekend' ? '周末' : '周中'),
+      e.duty || '', e.backup || '', e.note || ''
+    ]);
+  });
+  const stats = computeStats(dates);
+  const srows = [['姓名','值班天数','备勤天数','周末值班天数','节假日值班天数','周末备勤天数','节假日备勤天数']];
+  stats.forEach(r => srows.push([r.name, r.dutyDays, r.backupDays, r.weekend, r.holiday, r.weekendBak, r.holidayBak]));
+
+  const bytes = buildXlsx([
+    {name:'值班排班表', cols:[13, 8, 12, 12, 12, 44], rows: rows},
+    {name:'值班统计',   cols:[12, 12, 12, 12, 12, 12, 14], rows: srows}
+  ]);
+  const t = new Date();
+  downloadBytes(bytes, '值班排班_' + t.getFullYear() + pad(t.getMonth()+1) + pad(t.getDate()) + '.xlsx', MIME_XLSX);
+}
+
+function exportJson(){
+  const data = JSON.stringify(state, null, 2);
+  const t = new Date();
+  downloadBytes(data, '值班排班数据_' + t.getFullYear() + pad(t.getMonth()+1) + pad(t.getDate()) + '.json', 'application/json');
+}
+
+/* ===================================================================
+   数据菜单与文件选择
+   =================================================================== */
+const dataMenu = document.getElementById('dataMenu');
+document.getElementById('btnData').addEventListener('click', e=>{
+  e.stopPropagation();
+  dataMenu.classList.toggle('show');
+});
+document.addEventListener('click', ()=> dataMenu.classList.remove('show'));
+document.addEventListener('keydown', ()=> dataMenu.classList.remove('show'));
+dataMenu.addEventListener('click', e=>{
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  dataMenu.classList.remove('show');
+  const act = b.dataset.act;
+  if (act === 'impXlsx') document.getElementById('fileXlsx').click();
+  else if (act === 'tpl') downloadTemplate();
+  else if (act === 'expXlsx') exportXlsx();
+  else if (act === 'expJson') exportJson();
+  else if (act === 'impJson') document.getElementById('fileInput').click();
+  else if (act === 'pwa') openPwaGuide();
+  else if (act === 'syncSet'){
+    renderSettings();
+    document.getElementById('setMask').classList.add('show');
+    setTimeout(()=>{
+      const f = document.getElementById('syncField');
+      if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 180);
+  }
+});
+
+document.getElementById('fileXlsx').addEventListener('change', function(){
+  const f = this.files && this.files[0];
+  this.value = '';
+  if (f) openImportFile(f);
+});
+
+document.getElementById('fileInput').addEventListener('change', function(){
+  const f = this.files && this.files[0];
+  this.value = '';
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const s = JSON.parse(r.result);
+      if (!s || typeof s !== 'object' || !s.entries) throw new Error('格式不正确');
+      if (!confirm('导入将覆盖当前的排班数据，确定？')) return;
+      state = {
+        people: s.people || DEF_PEOPLE.slice(),
+        holidays: s.holidays || [],
+        workdays: s.workdays || [],
+        entries: s.entries || {},
+        tomb: s.tomb || {},
+        settingsT: s.settingsT || 0,
+        sync: Object.assign(DEF_SYNC(), s.sync || state.sync || {})
+      };
+      save(); render(); renderSettings();
+      alert('导入成功');
+    }catch(err){
+      alert('导入失败：' + err.message);
+    }
+  };
+  r.readAsText(f, 'utf-8');
+});
+
+/* ===================== 导航 ===================== */
+document.getElementById('viewSeg').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-view]');
+  if (!b) return;
+  view = b.dataset.view;
+  [...e.currentTarget.children].forEach(c=>c.classList.toggle('on', c === b));
+  render();
+});
+document.getElementById('scopeSeg').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-scope]');
+  if (!b) return;
+  scope = b.dataset.scope;
+  [...e.currentTarget.children].forEach(c=>c.classList.toggle('on', c === b));
+  renderStats();
+});
+document.getElementById('prevBtn').addEventListener('click', ()=>{
+  if (view === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth()-1, 1);
+  else cursor = addDays(cursor, -7);
+  render();
+});
+document.getElementById('nextBtn').addEventListener('click', ()=>{
+  if (view === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth()+1, 1);
+  else cursor = addDays(cursor, 7);
+  render();
+});
+document.getElementById('todayBtn').addEventListener('click', ()=>{
+  cursor = new Date(); render();
+});
+
+/* 点击日期 */
+board.addEventListener('click', e=>{
+  const cell = e.target.closest('[data-date]');
+  if (cell) openEditor(cell.dataset.date);
+});
+
+/* 启动 */
+render();
+save();
+/* 云端同步：SDK 就绪即连；未就绪则异步加载后再连 */
+initCloud();
+if (!window.WorkBuddyCloud && window.__loadCloudSdk) window.__loadCloudSdk(0);
+/* 未启用云端同步时，若配置了 WebDAV 自动同步则先拉取合并 */
+if (!cloudActive && state.sync && state.sync.auto && syncReady()) pullRemote(true);
+</script>
+</body>
+</html>
